@@ -34,6 +34,7 @@ from custom_components.hermes_voice.cleanup import clean_for_voice
         ("Set X_Hermes_Session and a_b_c_d.", "Set X_Hermes_Session and a_b_c_d."),
         ("say _italic_ now", "say italic now"),
         ("use __init__ here", "use init here"),
+        ("هل يعمل النظام ؟\nنعم", "هل يعمل النظام؟ نعم"),
     ],
 )
 def test_clean_for_voice(raw: str, expected: str) -> None:
@@ -56,6 +57,7 @@ def test_only_code_returns_empty() -> None:
         ("This is Hermes Voice.", "This is the voice setup."),
         ("Hermes' tools and Hermes\u2019s memory.", "The agent's tools and the agent's memory."),
         ("Thermes and Hermesian stay.", "Thermes and Hermesian stay."),
+        ("وكيل هيرميس جاهز الآن.", "الوكيل جاهز الآن."),
     ],
 )
 def test_wake_word_not_spoken(text: str, spoken: str) -> None:
