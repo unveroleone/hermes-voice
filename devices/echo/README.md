@@ -1,7 +1,7 @@
 # Echo Dot and Echo Show via echo-dot-assist
 
 hermes_voice is only the conversation agent. The device just needs to be a Home Assistant Assist voice
-satellite. The supported path in v0.1 is an Amazon Echo running **echo-dot-assist** by Gamer92000:
+satellite. One device path is an Amazon Echo running **echo-dot-assist** by Gamer92000:
 https://github.com/Gamer92000/echo-dot-assist (MIT). Nothing from that project is copied here.
 
 ## What it does
@@ -10,19 +10,38 @@ echo-dot-assist keeps Fire OS and replaces the Alexa client with its own daemon.
 ESPHome device, and you pick an Assist pipeline for it. Getting into the Echo relies on R0rt1z2's
 unlock work (amonet, kamakiri, kaeru). Its README warns that the install can brick the Echo.
 
-## Supported models (from its README, check there for the current list)
+## Check before buying
 
-| Model | Year | Codename |
-|---|---|---|
-| Echo Dot 3rd gen (D9N29T; Fire OS 6574.1 only) | 2018 | donut |
-| Echo Dot 2nd gen (RS03QR) | 2016 | biscuit |
-| Echo 2nd gen (XC56PY) | 2017 | radar |
-| Echo Show 5 1st gen (H23K37) | 2019 | checkers |
+> [!WARNING]
+> **Check the exact model number and installed Fire OS build before buying an Echo for this project.**
+> A used unit can already have an Amazon update that blocks its unlock, even if the model is listed below.
+> Ask the seller for a photo of the model label and the full software version. Treat compatibility as
+> unknown if the seller can't confirm the build. A factory reset leaves the installed firmware in place.
 
-Also listed: Echo Show 5 2nd gen, Echo Show 8 (1st and 2nd gen) and Echo Input.
+The table lists the firmware builds that echo-dot-assist targets. To check a unit before buying, compare
+its **currently installed build**, and its bootloader where required, with the linked model guide.
+Some guides install the target build after unlocking, so the installed build and the target build can differ.
+Keep a stock unit off Wi-Fi until its model guide calls for a connection.
+
+| Echo | Model number | Target Fire OS build | Model guide |
+|---|---|---|---|
+| Echo Dot 2nd gen (2016) | `RS03QR` | 6574.1 (`NS65741`, build `8146`) | [biscuit](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/biscuit/README.md) |
+| Echo 2nd gen (2017) | `XC56PY` | 6.5.7.2 (`NS6572`, build `6436`) | [radar](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/radar/README.md) |
+| Echo Dot 3rd gen (2018) | `D9N29T` | 6574.1 (`NS65741`, build `8138`) | [donut](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/donut/README.md) |
+| Echo Input (2018) | `C1125P` | 6.5.7.5 (`NS6575`, build `8338`) | [cupcake](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/cupcake/README.md) |
+| Echo Show 5 1st gen (2019) | `H23K37` | 6574.1 (`NS65741`, build `8149`) | [checkers](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/checkers/README.md) |
+| Echo Show 8 1st gen (2019) | `C7H6N3` | 6.5.7.0 (`NS6570`, build `6074`) | [crown](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/crown/README.md) |
+| Echo Show 5 2nd gen (2021) | `C76N8S` | 6574.1 (`NS65741`, build `8149`) | [cronos](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/cronos/README.md) |
+| Echo Show 8 2nd gen (2021) | `A8H3N2` | 7574.1 (`PS75741.7080N`, build `7080`); the guide also covers builds `7077`, `7082` and `7806` | [athena](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/athena/README.md) |
+
+**Echo Show 5 1st gen (`H23K37`):** Fire OS **6575.1 (`NS65751`, build `8848`)** blocks the unlock in
+our guide. Our working setup used build `8149`. See the [Echo Show 5 setup notes](#echo-show-5-1st-gen-on-an-ubuntu-live-usb).
+
+**Echo Dot 3rd gen:** Look for `D9N29T`. The 2019 refresh (`C78MP8`) and the version with a clock
+(`36EBT3`) are unsupported. See the [upstream Echo model list](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/MODELS.md).
+
 Tested by this project: the Echo Dot 2nd gen (from Windows) and the Echo Show 5 1st gen (from an Ubuntu
-live USB). Not supported: Dot 3 from 2019–2020
-(C78MP8) and the Dot with clock (36EBT3).
+live USB).
 
 ## Walkthrough
 
