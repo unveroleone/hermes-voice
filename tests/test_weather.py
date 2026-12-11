@@ -55,6 +55,8 @@ def _forecasts(hass: HomeAssistant, forecast: list[dict[str, Any]] | None = FORE
         ("Do I need an umbrella today?", True),
         ("Brauche ich eine Jacke?", True),
         ("Piove domani?", True),
+        ("Regnet es morgen?", True),
+        ("Open the window.", False),
         ("Good morning", True),
         ("Turn on the kitchen light.", False),
         ("Play some music.", False),
@@ -88,6 +90,30 @@ async def test_weather_note_chosen_entity_and_gaps(hass: HomeAssistant) -> None:
     assert await weather_context(hass, "weather.zeta") == (
         "Weather here: cloudy, 6 °C now, wind 12 km/h; forecast not available."
     )
+
+
+async def test_weather_note_dates_west_of_utc(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Date-only and zoneless forecast times are local days: west of UTC they must not slip a day back."""
+    await hass.config.async_set_time_zone("America/New_York")
+    freezer.move_to("2026-12-11T15:00:00+00:00")  # 10:00 in New York
+    hass.states.async_set("weather.home", "rainy", {"temperature_unit": "°F", "precipitation_unit": "in"})
+    _forecasts(
+        hass,
+        [
+            {"datetime": "2026-12-11", "condition": "rainy", "temperature": 45, "precipitation": 0.3},
+            {"datetime": "2026-12-12T00:00:00", "condition": None, "templow": 30, "temperature": None},
+        ],
+    )
+    assert await weather_context(hass) == (
+        "Weather here: rainy; today rainy, up to 45 °F (0.3 in); tomorrow."
+    )
+
+
+async def test_weather_note_chosen_entity_missing(hass: HomeAssistant) -> None:
+    """A chosen entity that is gone is reported as not available, not swapped for another place."""
+    _weather(hass, "weather.elsewhere", "sunny")
+    _forecasts(hass)
+    assert await weather_context(hass, "weather.gone") == "Weather here: not available right now."
 
 
 async def test_weather_note_unavailable_and_none(hass: HomeAssistant) -> None:
