@@ -351,7 +351,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
         role: str = "assistant"
         said_anything = False  # in this whole turn
         answer_text = False  # in the current assistant message
-        open_tools: set[str] = set()
+        open_tools: dict[str, str] = {}  # tool call id -> tool name, until Hermes says the tool finished
         quiet = False  # the reply so far is only the not-for-me marker
         yield {"role": "assistant"}
 
@@ -377,6 +377,24 @@ class HermesConversationEntity(conversation.ConversationEntity):
                 return {"content": sep + text}
             said_anything = answer_text = True
             return {"content": text.strip() + "\n\n"}
+
+        def close_open_tools() -> list[conversation.ToolResultContentDeltaDict]:
+            """A failed result for each tool Hermes started but never finished, when the stream breaks: no tool
+            call is left without a result, and the spoken failure line is a message of its own."""
+            nonlocal role, answer_text
+            results: list[conversation.ToolResultContentDeltaDict] = [
+                {
+                    "role": "tool_result",
+                    "tool_call_id": call_id,
+                    "tool_name": name,
+                    "result": llm.ToolResult(data={"status": "not finished"}, error=True),
+                }
+                for call_id, name in open_tools.items()
+            ]
+            if results:
+                open_tools.clear()
+                role, answer_text = "tool_result", False
+            return results
 
         held = ""  # text kept back while it could still become the not-for-me marker
 
@@ -415,7 +433,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
                         yield say(piece)
                     if not said_anything and working_phrase:
                         yield say(working_phrase)
-                    open_tools.add(event.tool_call_id)
+                    open_tools[event.tool_call_id] = event.tool
                     yield {
                         "tool_calls": [
                             llm.ToolInput(
@@ -427,7 +445,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
                         ]
                     }
                 elif isinstance(event, ToolEvent) and event.tool_call_id in open_tools:
-                    open_tools.discard(event.tool_call_id)
+                    del open_tools[event.tool_call_id]
                     # This assistant message is finished. Text said before the tool, including the
                     # working phrase, is not the answer that follows it. Leaving answer_text set made
                     # a tool with no reply skip the fallback and stop on "One moment."
@@ -445,6 +463,8 @@ class HermesConversationEntity(conversation.ConversationEntity):
         except HermesError as err:
             self._log_failure(err, session_id)
             screen.error(err)
+            for d in close_open_tools():
+                yield d
             for d in assistant():
                 yield d
             yield say(self._failure_message(err))
