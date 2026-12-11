@@ -36,6 +36,8 @@ the changes from a Home Assistant Voice PE that runs it every day.
   wake word on the same speaker. Each gets its own voice instruction, and when entries share a profile each
   keeps its own Hermes sessions ("ha-<name>-..."), so they never see each other's history. Single entries
   keep their session ids.
+- A stream that breaks during a tool call no longer leaves a tool call without a result in the chat log:
+  each open tool gets a failed result before the fallback line ([#1](https://github.com/unveroleone/hermes-voice/issues/1)).
 - Hermes Visual Memory is now also a native Hermes plugin (`extras/visual-memory`, `plugin.yaml`): the seven
   tools registered with Hermes, the service started inside Hermes on the first tool call, memory in Hermes's
   plugin data directory, the camera token read through Hermes. Vision goes through Hermes's own model routing
