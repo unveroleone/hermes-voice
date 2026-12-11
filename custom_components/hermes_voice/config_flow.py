@@ -102,11 +102,13 @@ class HermesVoiceConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
                     f"{url}#{persona}" if persona else url, raise_on_progress=False
                 )
                 self._abort_if_unique_id_configured()
-                if persona:
-                    self._async_abort_entries_match({CONF_BASE_URL: url, CONF_DISPLAY_NAME: persona})
+                if persona and self._persona_taken(url, persona):
+                    return self.async_abort(reason="already_configured")
                 errors, models = await self._try(url, user_input[CONF_API_KEY])
                 if not errors:
                     name = persona or (models[0] if models else DEFAULT_DISPLAY_NAME)
+                    if self._persona_taken(url, name):
+                        return self.async_abort(reason="already_configured")
                     return self.async_create_entry(
                         title=name,
                         data={
@@ -134,6 +136,16 @@ class HermesVoiceConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
                 user_input or {CONF_BASE_URL: "http://host.docker.internal:8642/v1"},
             ),
             errors=errors,
+        )
+
+    def _persona_taken(self, url: str, name: str) -> bool:
+        """An entry for this URL already has this display name, in any case: personas on one profile tell their
+        Hermes sessions apart by the lowercased name."""
+        want = name.strip().casefold()
+        return any(
+            entry.data.get(CONF_BASE_URL) == url
+            and str(entry.data.get(CONF_DISPLAY_NAME) or "").strip().casefold() == want
+            for entry in self._async_current_entries(include_ignore=False)
         )
 
     async def _try(self, url: str, api_key: str) -> tuple[dict[str, str], list[str]]:

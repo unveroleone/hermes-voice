@@ -94,9 +94,24 @@ async def test_personas_share_one_profile(hass: HomeAssistant, aioclient_mock: A
         assert r["title"] == name
     assert len(hass.config_entries.async_entries(DOMAIN)) == 2
     r = await _start(hass)
+    for name in (" Alfred ", "alfred"):
+        r = await _start(hass)
+        r = await hass.config_entries.flow.async_configure(
+            r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: name}
+        )
+        assert r["type"] is FlowResultType.ABORT
+        assert r["reason"] == "already_configured"
+
+
+async def test_blank_name_matches_named_entry(hass: HomeAssistant, mock_models: AiohttpClientMocker) -> None:
+    """No display name means the profile's own name: an entry that already has that name blocks it."""
+    r = await _start(hass)
     r = await hass.config_entries.flow.async_configure(
-        r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: " Alfred "}
+        r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: "voice-spike"}
     )
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    r = await _start(hass)
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY})
     assert r["type"] is FlowResultType.ABORT
     assert r["reason"] == "already_configured"
 
