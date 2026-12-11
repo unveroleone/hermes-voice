@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 
 _CODE_FENCE = re.compile(r"```.*?(```|$)", re.DOTALL)
@@ -50,7 +51,7 @@ def _table_row(line: str) -> str | None:
     return None
 
 
-def clean_for_voice(text: str, unsay_name: bool = True) -> str:
+def clean_for_voice(text: str, unsay_name: bool = True, wake_names: str = "") -> str:
     """Strip markdown, code, URLs, emoji and tables; collapse whitespace.
 
     Code blocks are dropped (they cannot be read aloud). URLs become the word "link"
@@ -97,7 +98,7 @@ def clean_for_voice(text: str, unsay_name: bool = True) -> str:
     text = _SPACES.sub(" ", text)
     text = re.sub(r"\s+([.,!?;:؟؛،])", r"\1", text)
     text = re.sub(r"([.!?؟])\.+", r"\1", text)
-    return unsay_wake_word(text.strip()) if unsay_name else text.strip()
+    return unsay_wake_word(text.strip(), wake_names) if unsay_name else text.strip()
 
 
 # The wake word's name, said aloud by the speaker itself, wakes it: microWakeWord on an Echo (echo-dot-assist)
@@ -123,9 +124,30 @@ _NAME_SWAPS = (
 )
 
 
-def unsay_wake_word(text: str) -> str:
-    """Replace the assistant's own name in text that will be spoken (see _NAME_SWAPS)."""
-    for pattern, spoken in _NAME_SWAPS:
+@lru_cache(maxsize=8)
+def wake_name_swaps(wake_names: str) -> tuple[tuple[re.Pattern[str], str], ...]:
+    """Swaps for the wake_names option: one name per line, "Alfred" or "Kanye = Ye".
+
+    "Hey <name>" (or "OK", "okay", "yo") becomes "the wake word". A line with "= word" also replaces the bare
+    name, for a wake word whose name comes up in replies ("Hey Kanye" on a speaker that plays Kanye West).
+    Lines are applied in order, so "Kanye West = Ye" goes before "Kanye = Ye".
+    """
+    swaps: list[tuple[re.Pattern[str], str]] = []
+    for line in (wake_names or "").splitlines():
+        name, _, spoken = line.partition("=")
+        words = name.split()
+        if not words:
+            continue
+        name_re = r"\s+".join(re.escape(w) for w in words)
+        swaps.append((re.compile(rf"\b(?:hey|okay|ok|yo),?\s+{name_re}\b", re.IGNORECASE), "the wake word"))
+        if spoken.strip():
+            swaps.append((re.compile(rf"\b{name_re}\b", re.IGNORECASE), spoken.strip().replace("\\", "\\\\")))
+    return tuple(swaps)
+
+
+def unsay_wake_word(text: str, wake_names: str = "") -> str:
+    """Replace the assistant's own name, and the wake_names option's names, in text that will be spoken."""
+    for pattern, spoken in (*wake_name_swaps(wake_names), *_NAME_SWAPS):
         text = pattern.sub(spoken, text)
     # "the agent" at the start of a sentence gets its capital back.
     return re.sub(
@@ -149,14 +171,15 @@ class VoiceChunker:
     text is passed on unchanged as it arrives.
     """
 
-    def __init__(self, cleanup: bool, unsay_name: bool = True) -> None:
+    def __init__(self, cleanup: bool, unsay_name: bool = True, wake_names: str = "") -> None:
         """Initialize."""
         self._cleanup = cleanup
         self._unsay_name = unsay_name
+        self._wake_names = wake_names
         self._buf = ""
 
     def _emit(self, text: str) -> str:
-        cleaned = clean_for_voice(text, self._unsay_name)
+        cleaned = clean_for_voice(text, self._unsay_name, self._wake_names)
         if cleaned and text.rstrip(" \t").endswith("\n") and cleaned[-1] not in ".!?:;,؟؛،":
             cleaned += "."  # a heading or list item before a paragraph break
         return cleaned

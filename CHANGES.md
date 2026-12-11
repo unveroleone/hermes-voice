@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New option "Other names not to say aloud": the speaker's other wake words, one per line. "Hey Alfred" in
+  a reply becomes "the wake word"; "Kanye = Ye" also replaces the bare name, for a wake word whose name comes
+  up in replies.
 - Weather note: when the words ask about the weather or depend on it ("do I need a jacket?", "good morning";
   English, German and Italian words), the turn gets the weather now, today and tomorrow from Home Assistant's
   weather entity, so Hermes needs no tool steps for it. Options "Tell Hermes the weather when it is asked

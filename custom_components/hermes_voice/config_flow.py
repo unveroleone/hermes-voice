@@ -52,6 +52,7 @@ from .const import (
     CONF_USER_KEY,
     CONF_VOICE_CLEANUP,
     CONF_VOICE_INSTRUCTION,
+    CONF_WAKE_NAMES,
     CONF_WEATHER_ENTITY,
     CONF_WORKING_PHRASE,
     DEFAULT_ACTIVITY_PORT,
@@ -209,6 +210,7 @@ class HermesVoiceOptionsFlow(OptionsFlowWithReload):
                 # No default: a cleared field leaves the key out and DEFAULT_OPTIONS makes it "" (the first one).
                 vol.Optional(CONF_WEATHER_ENTITY): EntitySelector(EntitySelectorConfig(domain="weather")),
                 vol.Optional(CONF_AVOID_NAME, default=True): BooleanSelector(),
+                vol.Optional(CONF_WAKE_NAMES, default=""): TextSelector(TextSelectorConfig(multiline=True)),
                 vol.Optional(CONF_IGNORE_OVERHEARD, default=False): BooleanSelector(),
                 vol.Optional(CONF_SCREEN_ACTIVITY, default=DEFAULT_SCREEN_ACTIVITY): SelectSelector(
                     SelectSelectorConfig(

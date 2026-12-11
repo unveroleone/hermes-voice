@@ -35,6 +35,7 @@ from .const import (
     CONF_USER_KEY,
     CONF_VOICE_CLEANUP,
     CONF_VOICE_INSTRUCTION,
+    CONF_WAKE_NAMES,
     CONF_WEATHER_ENTITY,
     CONF_WORKING_PHRASE,
     DEFAULT_DISPLAY_NAME,
@@ -158,6 +159,10 @@ class HermesConversationEntity(conversation.ConversationEntity):
     def _opt(self, key: str) -> Any:
         return self.entry.options.get(key, DEFAULT_OPTIONS[key])
 
+    def _clean(self, text: str) -> str:
+        """Text made ready for speech, without the names the speaker must not say."""
+        return clean_for_voice(text, bool(self._opt(CONF_AVOID_NAME)), self._opt(CONF_WAKE_NAMES) or "")
+
     def _shares_profile(self) -> bool:
         """Another entry uses the same Hermes profile (a second persona): each keeps its own sessions."""
         url = self.entry.data.get(CONF_BASE_URL)
@@ -194,7 +199,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
             # "video mode", "stop video"; "next step", "back", "step 4"... while a recipe is open on this
             # device: answered at once.
             if self._opt(CONF_VOICE_CLEANUP):
-                said = clean_for_voice(said, bool(self._opt(CONF_AVOID_NAME))) or said
+                said = self._clean(said) or said
             return await self._say_now(user_input, chat_log, said)
         data = self.entry.runtime_data
         user_id = user_input.context.user_id
@@ -264,7 +269,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
             screen.delta(reply.text)
             text = reply.text
             if self._opt(CONF_VOICE_CLEANUP):
-                text = clean_for_voice(text, bool(self._opt(CONF_AVOID_NAME))) or text.strip()
+                text = self._clean(text) or text.strip()
             if not_for_me(text):
                 text = ""
         except HermesError as err:
@@ -330,7 +335,9 @@ class HermesConversationEntity(conversation.ConversationEntity):
         the Assist pipeline start text-to-speech right away instead of after the whole reply.
         """
         whole_sentences = bool(self._opt(CONF_VOICE_CLEANUP))  # the chunker hands on whole sentences
-        chunker = VoiceChunker(whole_sentences, bool(self._opt(CONF_AVOID_NAME)))
+        chunker = VoiceChunker(
+            whole_sentences, bool(self._opt(CONF_AVOID_NAME)), self._opt(CONF_WAKE_NAMES) or ""
+        )
         working_phrase = (self._opt(CONF_WORKING_PHRASE) or "").strip()
         role: str = "assistant"
         said_anything = False  # in this whole turn

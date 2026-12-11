@@ -70,3 +70,34 @@ def test_wake_word_not_spoken(text: str, spoken: str) -> None:
 
 def test_name_swap_can_be_off() -> None:
     assert clean_for_voice("Hermes is ready.", unsay_name=False) == "Hermes is ready."
+
+
+WAKE_NAMES = "Alfred\nKanye West = Ye\nKanye = Ye\n\n  "
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [
+        ("Say hey Alfred when you need me.", "Say the wake word when you need me."),
+        ("OK, Alfred, here it is.", "The wake word, here it is."),
+        ("Okay Alfred is my name.", "The wake word is my name."),
+        ("Alfred is ready.", "Alfred is ready."),
+        ("Playing Kanye West, then more Kanye.", "Playing Ye, then more Ye."),
+        ("Hey Kanye works too.", "The wake word works too."),
+        ("Kanyes and Alfredo stay.", "Kanyes and Alfredo stay."),
+        ("Hermes plays Kanye.", "The agent plays Ye."),
+    ],
+)
+def test_wake_names_not_spoken(text: str, spoken: str) -> None:
+    """The wake_names option: wake phrases always, bare names only with "= word"; blank lines are skipped."""
+    assert clean_for_voice(text, wake_names=WAKE_NAMES) == spoken
+
+
+def test_wake_names_need_avoid_name() -> None:
+    """With "Don't say the name aloud" off, the names stay."""
+    assert clean_for_voice("Hey Alfred, play Kanye.", False, WAKE_NAMES) == "Hey Alfred, play Kanye."
+
+
+def test_wake_names_backslash_is_text() -> None:
+    """A backslash in the spoken word is kept as text, not read as a regex group reference."""
+    assert clean_for_voice("Play Kanye.", wake_names="Kanye = Y\\1e") == "Play Y\\1e."

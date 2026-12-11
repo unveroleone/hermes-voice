@@ -30,6 +30,7 @@ CONF_ACTIVITY_PORT: Final = "activity_port"
 CONF_IGNORE_OVERHEARD: Final = "ignore_overheard"
 CONF_SEND_WEATHER: Final = "send_weather"
 CONF_WEATHER_ENTITY: Final = "weather_entity"
+CONF_WAKE_NAMES: Final = "wake_names"
 
 SESSION_PER_CONVERSATION: Final = "per_conversation"
 SESSION_PER_DEVICE: Final = "per_device"
@@ -71,6 +72,8 @@ DEFAULT_IGNORE_OVERHEARD: Final = False
 # Home Assistant's weather, added to a turn whose words ask for it or depend on it ("do I need a jacket?").
 DEFAULT_SEND_WEATHER: Final = True
 DEFAULT_WEATHER_ENTITY: Final = ""  # empty: the first weather entity by entity id
+# More names the speaker must not say aloud (its other wake words), one per line: "Alfred" or "Kanye = Ye".
+DEFAULT_WAKE_NAMES: Final = ""
 NOT_FOR_ME: Final = "[not for me]"
 OVERHEARD_INSTRUCTION: Final = (
     "The speaker sometimes wakes by mistake. If the words were clearly not meant for you (song lyrics, a TV, "
@@ -96,6 +99,7 @@ DEFAULT_OPTIONS: Final = {
     CONF_IGNORE_OVERHEARD: DEFAULT_IGNORE_OVERHEARD,
     CONF_SEND_WEATHER: DEFAULT_SEND_WEATHER,
     CONF_WEATHER_ENTITY: DEFAULT_WEATHER_ENTITY,
+    CONF_WAKE_NAMES: DEFAULT_WAKE_NAMES,
 }
 
 # Hermes API server headers (hermes-agent gateway/platforms/api_server_openai_routes.py).

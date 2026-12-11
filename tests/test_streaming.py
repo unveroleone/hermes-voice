@@ -342,3 +342,14 @@ async def test_name_swap_option(hass: HomeAssistant, aioclient_mock: AiohttpClie
     hass.config_entries.async_update_entry(entry, options={**entry.options, "avoid_name": False})
     await hass.async_block_till_done()
     assert _speech(await _say(hass)) == "Hermes is ready."
+
+
+async def test_wake_names_option_streamed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """Streamed sentences go through the wake_names option too."""
+    await _setup(hass, aioclient_mock, {"wake_names": "Alfred\nKanye = Ye"})
+    aioclient_mock.post(
+        CHAT,
+        text=stream(chunk("Say hey Alfred. "), chunk("Playing Kanye now."), chunk(finish="stop")),
+        headers=SSE,
+    )
+    assert _speech(await _say(hass)) == "Say the wake word. Playing Ye now."
