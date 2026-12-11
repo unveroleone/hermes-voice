@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.components import conversation
 from homeassistant.components.conversation.chat_log import DATA_CHAT_LOGS
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import llm
 import pytest
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
@@ -353,3 +354,25 @@ async def test_wake_names_option_streamed(hass: HomeAssistant, aioclient_mock: A
         headers=SSE,
     )
     assert _speech(await _say(hass)) == "Say the wake word. Playing Ye now."
+
+
+@pytest.mark.parametrize("ending", ["malformed", "empty"])
+async def test_unfinished_tool_is_closed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, ending: str
+) -> None:
+    """A stream that breaks while a tool runs: the tool gets a failed result, and the spoken line is a message
+    of its own (a malformed frame, or the stream ending with no reply at all)."""
+    await _setup(hass, aioclient_mock)
+    last = 'data: {"choices": "bad"}\n\n' if ending == "malformed" else chunk(finish="stop")
+    aioclient_mock.post(CHAT, text=stream(tool("c1", "running"), last), headers=SSE)
+    result = await _say(hass)
+    assert _speech(result) == DEFAULT_FALLBACK_MESSAGE
+    *_, call, closed, spoken = _log(hass, result)
+    assert isinstance(call, conversation.AssistantContent)
+    assert [t.id for t in call.tool_calls or []] == ["c1"]
+    assert (call.content or "").strip() == DEFAULT_WORKING_PHRASE
+    assert isinstance(closed, conversation.ToolResultContent)
+    assert closed.tool_call_id == "c1"
+    assert closed.result == llm.ToolResult(data={"status": "not finished"}, error=True)
+    assert isinstance(spoken, conversation.AssistantContent)
+    assert " ".join((spoken.content or "").split()) == DEFAULT_FALLBACK_MESSAGE
