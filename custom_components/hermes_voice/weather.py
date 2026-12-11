@@ -15,7 +15,7 @@ from .const import LOGGER
 # Words that ask for the weather or depend on it (English, German, Italian), and the morning greetings that
 # usually want a short briefing.
 _WEATHER_WORDS = re.compile(
-    r"\b(weather|forecast|rain\w*|snow\w*|sun(ny)?|storm\w*|wind(s|y)?|temperature|degrees?|cold|warm|hot|"
+    r"\b(weather|forecast|rain\w*|snow\w*|sun(ny)?|storm\w*|wind(s|y|ig)?|temperature|degrees?|cold|warm|hot|"
     r"jacket|coat|umbrella|outside|wetter|regen\w*|regnet|schnee\w*|schneit|sonn\w*|temperatur|grad|kalt|"
     r"hei(ss|ß)|jacke|"
     r"schirm|draussen|draußen|meteo|tempo|piov\w*|pioggia|neve|nevica|sole|freddo|caldo|gradi|ombrello|giacca|"

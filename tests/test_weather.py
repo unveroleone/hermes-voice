@@ -56,6 +56,7 @@ def _forecasts(hass: HomeAssistant, forecast: list[dict[str, Any]] | None = FORE
         ("Brauche ich eine Jacke?", True),
         ("Piove domani?", True),
         ("Regnet es morgen?", True),
+        ("Ist es windig?", True),
         ("Open the window.", False),
         ("Good morning", True),
         ("Turn on the kitchen light.", False),

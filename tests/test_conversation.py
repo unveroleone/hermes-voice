@@ -272,6 +272,15 @@ async def test_not_for_me_silent_without_cleanup(
         CHAT, text=sse(sse_chunk("[no"), sse_chunk("ted."), sse_chunk(finish="stop")), headers=SSE
     )
     assert _speech(await _say(hass, "what did you note?")) == "[noted."
+    for pieces, spoken in (
+        (["[not for me]", ".**"], ""),
+        (["[not for me]", " Sorry."], "[not for me] Sorry."),
+    ):
+        aioclient_mock.clear_requests()
+        aioclient_mock.post(
+            CHAT, text=sse(*(sse_chunk(p) for p in pieces), sse_chunk(finish="stop")), headers=SSE
+        )
+        assert _speech(await _say(hass, "hm")) == spoken
 
 
 @pytest.mark.parametrize("streamed", [True, False])

@@ -93,7 +93,6 @@ async def test_personas_share_one_profile(hass: HomeAssistant, aioclient_mock: A
         assert r["type"] is FlowResultType.CREATE_ENTRY
         assert r["title"] == name
     assert len(hass.config_entries.async_entries(DOMAIN)) == 2
-    r = await _start(hass)
     for name in (" Alfred ", "alfred"):
         r = await _start(hass)
         r = await hass.config_entries.flow.async_configure(

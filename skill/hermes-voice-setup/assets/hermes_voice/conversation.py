@@ -388,11 +388,12 @@ class HermesConversationEntity(conversation.ConversationEntity):
             nonlocal held, quiet
             if said_anything:
                 return piece
-            held += piece
+            # Whole sentences come without the space between them; raw text keeps its own.
+            held = f"{held} {piece}" if held and piece and whole_sentences else held + piece
+            if not final and could_be_not_for_me(held):
+                return ""  # wrapping after the marker ("[not for me].") still counts: decided at the end
             if not_for_me(held):
                 quiet, held = True, ""
-                return ""
-            if not final and could_be_not_for_me(held):
                 return ""
             ready, held = held, ""
             return ready
