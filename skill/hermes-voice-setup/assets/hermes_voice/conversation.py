@@ -70,7 +70,8 @@ def time_context(now: datetime) -> str:
     return f"Current local date and time: {when} ({zone})."
 
 
-_SENTENCE = re.compile("(?<=[.!?\u061f])[\"'\u201d\u2019)\\]]*\\s+")
+_CLOSING = "\"'\u201c\u201d\u2019\u00ab\u00bb)]"  # quotes and brackets after a sentence's last mark
+_SENTENCE = re.compile(f"(?<=[.!?\u061f])[{re.escape(_CLOSING)}]*\\s+")
 
 
 def asks_question(text: str) -> bool:
@@ -80,7 +81,7 @@ def asks_question(text: str) -> bool:
     adds a sentence after its question ("Which one, or both? I can't turn them back on by myself."), and the
     speaker went quiet while the user was meant to answer.
     """
-    sentences = [x.strip().rstrip("\"'\u201d\u2019)]") for x in _SENTENCE.split(text or "") if x.strip()]
+    sentences = [x.strip().rstrip(_CLOSING) for x in _SENTENCE.split(text or "") if x.strip()]
     return any(x.endswith(("?", "\u061f")) for x in sentences[-2:])
 
 
@@ -102,12 +103,20 @@ def result_with_follow_up(
 _NOT_FOR_ME = re.sub(r"\s", "", NOT_FOR_ME)
 
 
+_MARKER_WRAPPING = re.compile("[\\s.!\"'`*_\u201c\u201d\u2018\u2019]")
+
+
 def not_for_me(text: str) -> bool:
     """The reply is only the marker for words that were not meant for the speaker (see OVERHEARD_INSTRUCTION).
 
     Quotes, emphasis and spaces around it do not count: models sometimes wrap it in them.
     """
-    return re.sub("[\\s.!\"'`*_\u201c\u201d\u2018\u2019]", "", text or "").lower() == _NOT_FOR_ME
+    return _MARKER_WRAPPING.sub("", text or "").lower() == _NOT_FOR_ME
+
+
+def could_be_not_for_me(text: str) -> bool:
+    """The text so far is the start of the marker (or only wrapping), so it may still become it."""
+    return _NOT_FOR_ME.startswith(_MARKER_WRAPPING.sub("", text or "").lower())
 
 
 def with_notes(text: str, notes: list[str]) -> str:
@@ -255,7 +264,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
             ):
                 pass
             screen.done()
-            if not isinstance(chat_log.content[-1], conversation.AssistantContent):
+            if not chat_log.content or not isinstance(chat_log.content[-1], conversation.AssistantContent):
                 # Only a not-for-me reply ends a streamed turn without assistant text (every other path says
                 # something). Home Assistant does not stream an empty message into the chat log, and without an
                 # assistant message the turn fails, so the empty reply is added here: nothing is spoken.
@@ -369,13 +378,24 @@ class HermesConversationEntity(conversation.ConversationEntity):
             said_anything = answer_text = True
             return {"content": text.strip() + "\n\n"}
 
-        def silent(piece: str) -> bool:
-            """Hold back the not-for-me marker when it comes before anything was said."""
-            nonlocal quiet
-            if not said_anything and not_for_me(piece):
-                quiet = True
-                return True
-            return False
+        held = ""  # text kept back while it could still become the not-for-me marker
+
+        def gate(piece: str, final: bool = False) -> str:
+            """What of this piece to say now. Before anything was said, text that could still become the
+            not-for-me marker is held back (with voice cleanup off, it arrives a few characters at a time);
+            the marker itself is never said. ``final``: nothing more is coming before a tool or the end.
+            """
+            nonlocal held, quiet
+            if said_anything:
+                return piece
+            held += piece
+            if not_for_me(held):
+                quiet, held = True, ""
+                return ""
+            if not final and could_be_not_for_me(held):
+                return ""
+            ready, held = held, ""
+            return ready
 
         try:
             async for event in self.entry.runtime_data.client.async_chat_stream(**request):
@@ -383,14 +403,14 @@ class HermesConversationEntity(conversation.ConversationEntity):
                     screen.tool(event)
                 if isinstance(event, TextDelta):
                     screen.delta(event.text)
-                    if (piece := chunker.feed(event.text)) and not silent(piece):
+                    if piece := gate(chunker.feed(event.text)):
                         for d in assistant():
                             yield d
                         yield say(piece)
                 elif isinstance(event, ToolEvent) and event.running:
                     for d in assistant():
                         yield d
-                    if (piece := chunker.flush()) and not silent(piece):
+                    if piece := gate(chunker.flush(), final=True):
                         yield say(piece)
                     if not said_anything and working_phrase:
                         yield say(working_phrase)
@@ -417,7 +437,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
                         "tool_name": event.tool,
                         "result": llm.ToolResult(data={"status": "completed"}),
                     }
-            if (piece := chunker.flush()) and not silent(piece):
+            if piece := gate(chunker.flush(), final=True):
                 for d in assistant():
                     yield d
                 yield say(piece)

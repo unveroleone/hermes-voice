@@ -36,7 +36,7 @@ from custom_components.hermes_voice.const import (
     OVERHEARD_INSTRUCTION,
     SESSION_PER_DEVICE,
 )
-from custom_components.hermes_voice.conversation import asks_question, not_for_me
+from custom_components.hermes_voice.conversation import asks_question, could_be_not_for_me, not_for_me
 
 from .conftest import BASE, KEY, MODELS, make_entry, reply
 from .test_streaming import SSE, chunk as sse_chunk, stream as sse
@@ -248,6 +248,32 @@ def test_not_for_me(text: str, marker: bool) -> None:
     assert not_for_me(text) is marker
 
 
+@pytest.mark.parametrize(
+    ("text", "could"), [("[not fo", True), ("**", True), ("", True), ("[noted", False), ("Sure.", False)]
+)
+def test_could_be_not_for_me(text: str, could: bool) -> None:
+    """Text is held back only while it can still become the marker."""
+    assert could_be_not_for_me(text) is could
+
+
+async def test_not_for_me_silent_without_cleanup(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """With voice cleanup off the marker streams in a few characters at a time: still never spoken."""
+    await _setup(hass, aioclient_mock, {CONF_VOICE_CLEANUP: False})
+    pieces = ["[no", "t f", "or ", "me]"]
+    aioclient_mock.post(
+        CHAT, text=sse(*(sse_chunk(p) for p in pieces), sse_chunk(finish="stop")), headers=SSE
+    )
+    result = await _say(hass, "and I will always love you")
+    assert _speech(result) == ""
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(
+        CHAT, text=sse(sse_chunk("[no"), sse_chunk("ted."), sse_chunk(finish="stop")), headers=SSE
+    )
+    assert _speech(await _say(hass, "what did you note?")) == "[noted."
+
+
 @pytest.mark.parametrize("streamed", [True, False])
 async def test_not_for_me_stays_silent(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, streamed: bool
@@ -436,6 +462,8 @@ async def test_custom_fallback_message(hass: HomeAssistant, aioclient_mock: Aioh
         ("Done.", False),
         ("Is it on? Yes. The light is on.", False),
         ("Welches Licht?", True),
+        ("\u201eWelches Licht?\u201c Das sag ich nicht.", True),
+        ("\u00abQuale luce?\u00bb", True),
         ("", False),
     ],
 )
