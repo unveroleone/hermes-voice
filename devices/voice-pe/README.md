@@ -73,7 +73,8 @@ small Wyoming service that saves each utterance as a WAV file, our own wake word
 wake word during a recording cancels it), and 8 clips from each of 8 places in the room, near and far,
 loud and quiet. Every fifth clip is kept back for the test. That took about ten minutes per wake word.
 
-Our training commands, both runs together about 20 minutes once the downloads and features exist:
+These commands train the v3 baseline. Both runs together take about 20 minutes once the downloads and
+features exist. For the later retrain, see [False wakes on TV and speech](#false-wakes-on-tv-and-speech).
 
 ```bash
 wakeword/train.sh --work wakeword/work/alfred --run hey_alfred_v3 --wake-word "Hey Alfred" \
@@ -138,4 +139,44 @@ Two more things that helped:
 
 - A Home Assistant automation switches wake word 2 to *No wake word* while the speaker in the same room plays
   Kanye West, and back 15 seconds after the music stops.
-- With "Stay quiet on overheard speech", a false wake costs a blinking ring and nothing else.
+- "Stay quiet on overheard speech" can suppress the reply. The ring still lights up and the speaker
+  still sends audio for transcription.
+
+### False wakes on TV and speech
+
+On 2026-12-11 we flashed v4e for both names. We wanted at least 75% fewer false triggers while keeping
+as many real calls as v3. Raising Kanye's cutoff from 0.95 to 0.99 alone took it from 23 triggers to 12
+on 4.69 hours of development TV. Adding ordinary speech and TV clips in the first retrain gave 25 at
+0.95. The [v4e training notes](../../wakeword/README.md#when-ordinary-speech-wakes-the-speaker) explain
+how we found the frames that caused each mistake and compared checkpoints.
+
+We chose the cutoff and averaging window together. For each window we kept the highest cutoff that
+matched or beat v3 on the owner's held-out calls and on 600 synthetic calls both clean and mixed with
+noise at +5 dB. We compared the surviving settings on development audio before scoring the final
+recordings. These settings belong to these particular models.
+
+| Wake word | v3 cutoff / window | v4e cutoff / window | Voice PE calls caught, v3 → v4e |
+|---|---|---|---|
+| Hey Kanye | 0.95 / 5 | 0.93 / 5 | 13/14 → 14/14 |
+| Hey Alfred | 0.97 / 5 | 0.994 / 8 | 12/12 → 12/12 |
+
+Set `micro.probability_cutoff` and `micro.sliding_window_size` in each manifest. ESPHome 2026.11.2
+converted the cutoffs to 237 and 253 with `int(cutoff * 255)`. It triggers when the sum of the last
+outputs exceeds that integer times the window size. Each output spans one 30 ms step. Check the
+generated firmware values before uploading. With ESPHome's input rounding, Alfred caught 543 of 600
+noisy synthetic calls, down from 545. It still caught every held-out Voice PE call.
+
+| Audio played directly into the models | Kanye v3 → v4e | Alfred v3 → v4e |
+|---|---|---|
+| 12 episodes from six other shows, 9.35 h | 34 → 6 (82% fewer) | 13 → 0 (100% fewer) |
+| [LibriSpeech](https://www.openslr.org/12/) test-clean, test-other and dev-clean, 16.13 h | 63 → 7 (89% fewer) | 15 → 1 (93% fewer) |
+| Five fresh dictations, 3 min 50 s | 1 → 0 | 0 → 0 |
+
+The table counts each rise above the cutoff during offline playback. The microphone, room acoustics
+and device cooldown all affect the number of wakes in a room. In 12 simulated rooms, the same pair of
+dictations triggered Kanye in one room with either version. We still need more everyday speech to
+measure the improvement for the owner.
+
+For a room trial, note the time, wake word, distance and background noise whenever you have to repeat
+a call. Home Assistant can show when listening started. A call the speaker missed leaves no such entry.
+Keep the previous firmware and both manifests until you've checked quiet and far-field calls.

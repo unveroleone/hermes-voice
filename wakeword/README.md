@@ -82,8 +82,8 @@ wakeword/train.sh --work wakeword/work/alfred --run hey_alfred_v1 --wake-word "H
 - **Check how Piper says it.** The clips come from a text-to-speech voice, and it can say your phrase wrong:
   Piper reads "kanye" as "can I", so half the clips taught "hey can I" and the model woke on chatter. Run a
   few generated clips through speech-to-text, and spell the phrase the way it sounds ("hey kahn yay").
-- **Near misses** are the best defence against false wakes: the name alone, names that rhyme, your other
-  wake words, and the phrases the spelling trick can collide with ("hey can you" for "hey kahn yay").
+- **Near misses** help with similar phrases. Include the name alone, names that rhyme, your other wake
+  words and phrases the spelling trick can collide with ("hey can you" for "hey kahn yay").
 - **Two wake words on one speaker:** train each with the other one's phrases as near misses, and with
   `--my-negatives <folder>` give it your own recordings of the other phrase. Without that, a model trained on
   your voice learns "your voice" as much as the phrase: ours woke on 9 to 15 % of the other wake word.
@@ -94,8 +94,59 @@ wakeword/train.sh --work wakeword/work/alfred --run hey_alfred_v1 --wake-word "H
   `sets/{speech,noise_train,noise_test,party_train,rirs,ambient_validation,ambient_test}` and the matching
   `features/` folders into its `--work` folder before you run it.
 
-The [Voice PE guide](../devices/voice-pe/README.md) puts two own wake words on a Home Assistant Voice PE,
-with the numbers from a real room.
+## When ordinary speech wakes the speaker
+
+On 2026-12-11 we retrained two custom Voice PE models. The biggest improvement came when we kept the
+audio leading up to each false trigger and ended the training example right where the model's score
+peaked. A random cut can miss the few frames that fooled the model. On 12 previously unseen TV episodes,
+"Hey Kanye" went from 34 triggers to 6 and "Hey Alfred" from 13 to 0.
+See the [Voice PE results and settings](../devices/voice-pe/README.md#false-wakes-on-tv-and-speech).
+
+We ran this experiment (v4e) with a private extension of `pipeline.py`. The commands above cover the
+baseline. The extra feature sets and checkpoint comparison below need custom training code. We kept
+the recordings and models private. The additional [microWakeWord features](https://huggingface.co/datasets/kahrendt/microwakeword)
+carry a CC BY-NC 4.0 license and stay out of the permissive training pipeline.
+
+### Building the negative examples
+
+1. **Split before cutting clips.** Keep whole episodes and recording sessions together. Reserve separate
+   audio for tuning and the final comparison. We used 51 TV and film files for training and six episodes
+   for tuning. We also kept every fifth good wake phrase recorded through the Voice PE out of training.
+2. **Collect ordinary speech.** We cut multilingual speech and dictation into 3 s windows every 0.5 s.
+   Keep the other wake phrase as a negative too. Our 649 overlapping speech clips came from only a few
+   minutes of talking. In an early run the model ignored those recordings but scored a fresh dictation
+   higher than before.
+3. **Find the mistakes separately for each name.** Run the streaming model over 16 kHz mono training
+   audio. We took peaks of the five-output average at least 1.5 s apart, down to a score of 0.1, up to
+   120 per file. Keep 3 s of audio ending 0.3 s after each peak. Add random windows for variety and
+   screen all clips for actual calls before labelling them negative. Check a sample by ear too.
+   We started with one random window a minute and later used one every 10 seconds.
+4. **Find the exact frames.** Run the intermediate model again on the difficult clips and on unused
+   `train-clean-100` utterances. Use its raw outputs before averaging. With our MixedNet at stride 3,
+   output index `i` (zero-based) ends at feature offset `end = 3 * (i + 1)`. Pick the highest score
+   with enough preceding audio in that clip. Save `features[end - 204 : end]` and repeat with the end
+   shifted by -6 and +6 frames where the full window still fits. Never cross a clip boundary.
+   For the extra speech we kept all peaks scoring at least 0.04 and sampled about a quarter of the
+   rest. We kept all the difficult media clips.
+
+Read `spectrogram_length` from the trained model's configuration. Ours was 204 frames at a 10 ms hop,
+even though `clip_duration_ms` was 1500. The model needs extra context. Saving exactly that many frames
+also keeps a random crop from moving the example away from the peak. This gave us 7,952 media windows
+and 14,171 speech windows for Kanye, and 3,807 and 17,942 respectively for Alfred.
+
+### Training and choosing the export
+
+We kept the baseline synthetic positives, near misses, speech, party and noise sets. The sampling
+weights for the speaker's own calls, personal negatives, media clips and peak windows were 3, 5, 15
+and 9 respectively. Extra speech, dinner party and non-speech features had weights 10, 10 and 5.
+The separate negative class weight was 40 for Kanye and 20 for Alfred. We ran 10,000 steps at 0.001
+and 10,000 at 0.0001. Use a fresh run name and rebuild features for changed inputs. A new `--run`
+alone still reuses feature directories marked `.done`.
+
+Export both `best_weights` and `last_weights` as streaming quantized models in separate directories.
+The trainer's validation metric picked an earlier checkpoint. The final weights won for both names
+when we compared false triggers at matched recall. The stock pipeline exports `best_weights` and
+averages five outputs. Recompute the average from raw predictions to compare other window sizes.
 
 ## Using the model
 
