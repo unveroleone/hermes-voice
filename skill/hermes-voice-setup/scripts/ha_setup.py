@@ -17,6 +17,7 @@ import argparse
 import filecmp
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -49,7 +50,8 @@ def ha_version_at_least(current: str, minimum: str) -> bool:
     def key(v: str) -> tuple[int, ...]:
         parts: list[int] = []
         for piece in v.strip().split("."):
-            digits = "".join(ch for ch in piece if ch.isdigit())
+            # Leading digits only: "0b2" (a beta of 2026.10.0) counts as 0, not 2.
+            digits = re.match(r"\d*", piece).group()
             parts.append(int(digits) if digits else 0)
         return tuple(parts)
 

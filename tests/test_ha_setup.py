@@ -101,9 +101,12 @@ def test_ha_version_at_least() -> None:
     # The whole point: 2026.9 sorts below 2026.10 (string compare would say otherwise).
     assert not at_least("2026.9.2", setup.MIN_HA_VERSION)
     assert not at_least("2026.9", setup.MIN_HA_VERSION)
+    # A beta counts as its release, not above the next patch release.
+    assert at_least("2026.10.0b2", setup.MIN_HA_VERSION)
+    assert not at_least("2026.10.0b2", "2026.10.1")
 
 
-def test_manifest_declares_homeassistant_floor() -> None:
+def test_hacs_declares_homeassistant_floor() -> None:
     import json
 
     script = Path(__file__).resolve().parents[1] / "skill/hermes-voice-setup/scripts/ha_setup.py"
@@ -112,8 +115,7 @@ def test_manifest_declares_homeassistant_floor() -> None:
     setup = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(setup)
 
-    manifest = json.loads(
-        (Path(__file__).resolve().parents[1] / "custom_components/hermes_voice/manifest.json").read_text()
-    )
-    # The manifest floor and the setup script's constant must agree.
-    assert manifest["homeassistant"] == setup.MIN_HA_VERSION == "2026.10.0"
+    hacs = json.loads((Path(__file__).resolve().parents[1] / "hacs.json").read_text())
+    # HACS reads the floor from hacs.json (Home Assistant ignores it in manifest.json, and hassfest rejects
+    # it there); it and the setup script's constant must agree.
+    assert hacs["homeassistant"] == setup.MIN_HA_VERSION == "2026.10.0"
