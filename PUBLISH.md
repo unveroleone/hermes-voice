@@ -1,6 +1,6 @@
 # Publishing
 
-The intended GitHub repository is `majorminorlabs/hermes-voice`.
+The repository is `unveroleone/hermes-voice`, a standalone continuation of `majorminorlabs/hermes-voice`.
 
 ## 1. Label the code and wake word model
 
@@ -31,26 +31,26 @@ tools/check_clean.sh                           # no personal paths, e-mails, LAN
 Review the commits and merge the approved release changes into local `main` before pushing.
 
 ```bash
-gh repo create majorminorlabs/hermes-voice --public --description "Talk to a Hermes Agent profile through Home Assistant Assist" --source . --remote origin
+gh repo create unveroleone/hermes-voice --public --description "Talk to a Hermes Agent profile through Home Assistant Assist" --source . --remote origin
 git push -u origin main
 ```
 
 (Without `gh`: create an empty public repository named `hermes-voice` on github.com, then
-`git remote add origin git@github.com:majorminorlabs/hermes-voice.git && git push -u origin main`.)
+`git remote add origin git@github.com:unveroleone/hermes-voice.git && git push -u origin main`.)
 
-## 4. Tag v0.1.0 and make a release
+## 4. Tag a version and make a release
 
 Run from `main` after it has been pushed.
 
 ```bash
 tools/build_release.sh       # dist/: integration zip, skill zip, wake word zip, SHA256SUMS (from HEAD)
-git tag -a v0.1.0 -m "Hermes Voice 0.1.0"
-git push origin v0.1.0
-gh release create v0.1.0 --title "Hermes Voice 0.1.0" --notes-file CHANGES.md dist/*
+git tag -a vX.Y.Z -m "Hermes Voice X.Y.Z"
+git push origin vX.Y.Z
+gh release create vX.Y.Z --title "Hermes Voice X.Y.Z" --notes-file CHANGES.md dist/*
 ```
 
 After the push, check the skill installs from GitHub on a spare profile:
-`hermes -p <spare> skills install majorminorlabs/hermes-voice/skill/hermes-voice-setup`.
+`hermes -p <spare> skills install unveroleone/hermes-voice/skill/hermes-voice-setup`.
 
 HACS uses GitHub releases/tags as versions. Keep `custom_components/hermes_voice/manifest.json` `version`
 in step with the tag.
@@ -58,7 +58,7 @@ in step with the tag.
 ## 5. Add to HACS as a custom repository (each user)
 
 Home Assistant → HACS → ⋮ (top right) → **Custom repositories** → URL
-`https://github.com/majorminorlabs/hermes-voice`, type **Integration** → Add → find **Hermes Voice** → Download →
+`https://github.com/unveroleone/hermes-voice`, type **Integration** → Add → find **Hermes Voice** → Download →
 restart Home Assistant → Settings → Devices & services → Add integration → Hermes Voice.
 
 ## 6. Optional: HACS default list
@@ -71,5 +71,5 @@ https://hacs.xyz/docs/publish/include.
 
 The skill lives in `skill/hermes-voice-setup/` and carries copies of the integration and the wake word
 model (`assets/`, refreshed by `tools/sync_skill_assets.sh`; `tests/run.sh` fails if they are stale).
-Users install it with `hermes skills install majorminorlabs/hermes-voice/skill/hermes-voice-setup`, or it can be
+Users install it with `hermes skills install unveroleone/hermes-voice/skill/hermes-voice-setup`, or it can be
 published with `hermes skills publish` (see Hermes docs, *Creating Skills → Publishing Skills*).

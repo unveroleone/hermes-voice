@@ -22,7 +22,7 @@ def main() -> int:
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     skill = Path(__file__).resolve().parents[1] / "skill" / "hermes-voice-setup"
-    result = module.scan_skill(skill, source="majorminorlabs/hermes-voice")
+    result = module.scan_skill(skill, source="unveroleone/hermes-voice")
     allowed, reason = module.should_allow_install(result, force=False)
     revision = subprocess.run(
         ["git", "-C", str(args.hermes_repo), "rev-parse", "HEAD"],

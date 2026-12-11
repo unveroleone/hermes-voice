@@ -2,17 +2,17 @@
   "domain": "hermes_voice",
   "name": "Hermes Voice",
   "codeowners": [
-    "@0xdippo"
+    "@unveroleone"
   ],
   "config_flow": true,
   "dependencies": [
     "conversation",
     "http"
   ],
-  "documentation": "https://github.com/majorminorlabs/hermes-voice",
+  "documentation": "https://github.com/unveroleone/hermes-voice",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/majorminorlabs/hermes-voice/issues",
+  "issue_tracker": "https://github.com/unveroleone/hermes-voice/issues",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

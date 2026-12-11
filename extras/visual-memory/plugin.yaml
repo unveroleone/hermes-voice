@@ -8,7 +8,7 @@ author: majorminorlabs
 manifest_version: 2
 api_version: 1
 license: MIT
-homepage: https://github.com/majorminorlabs/hermes-voice/tree/main/extras/visual-memory
+homepage: https://github.com/unveroleone/hermes-voice/tree/main/extras/visual-memory
 tags: [camera, vision, memory, echo-show, home]
 requires_hermes: ">=0.23.0"
 provides_tools:
@@ -22,7 +22,7 @@ provides_tools:
 requires_env:
   - name: EYE_TOKEN
     description: "Hermes Eye's token (shown by the Hermes Eye app on the Echo Show)"
-    url: "https://github.com/majorminorlabs/hermes-voice/blob/main/docs/eye.md"
+    url: "https://github.com/unveroleone/hermes-voice/blob/main/docs/eye.md"
     secret: true
 config_schema:
   eye_url:

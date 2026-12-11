@@ -1,7 +1,7 @@
 # Skill installation compatibility
 
 The advertised Skills Hub install is currently blocked for this community skill. Track resolution in
-[issue #4](https://github.com/majorminorlabs/hermes-voice/issues/4).
+[upstream issue #4](https://github.com/majorminorlabs/hermes-voice/issues/4).
 Use the [manual Home Assistant integration install](../README.md#manual-install) in the meantime.
 The complete Echo flashing and recovery guide remains in both `devices/echo/README.md` and the skill's
 `references/devices.md`. Setup scripts and required operations have not been removed or hidden.

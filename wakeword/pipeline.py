@@ -597,7 +597,7 @@ def stage_export(work: Path, out: Path, cutoff: float, arena: int, run_name: str
     stem = re.sub(r"[^a-z0-9]+", "_", wake_word.lower()).strip("_") or run_name
     shutil.copy2(src, out / f"{stem}.tflite")
     manifest = {"type": "micro", "wake_word": wake_word, "author": "hermes-voice contributors",
-                "website": "https://github.com/majorminorlabs/hermes-voice", "model": f"{stem}.tflite",
+                "website": "https://github.com/unveroleone/hermes-voice", "model": f"{stem}.tflite",
                 "trained_languages": ["en"], "version": 2,
                 "micro": {"probability_cutoff": cutoff, "feature_step_size": 10, "sliding_window_size": 5,
                           "tensor_arena_size": arena, "minimum_esphome_version": "2024.7.0"}}
