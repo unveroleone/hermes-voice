@@ -11,13 +11,13 @@ the changes from a Home Assistant Voice PE that runs it every day.
 - Wake word training for any phrase: `--wake-word`, `--near-miss`, `--my-negatives` (your own clips of another
   phrase as negatives) and `--my-voice-weight` in `wakeword/pipeline.py`.
 - From the upstream pull requests, reviewed and fixed where needed (thanks to their authors):
-  - replies whose content is a list of parts are spoken (upstream PR 14, Sanjay Santhanam);
-  - malformed gateway replies become a spoken error instead of a crash (upstream PR 10, Sanjay Santhanam);
-  - snake_case stays whole in speech, and a fallback follows a tool that ends the turn (upstream PR 12, Drupad H);
-  - "no more video" turns the camera off (upstream PR 16, Sanjay Santhanam);
-  - a separate line for timeouts, empty or unset falls back to the fallback (upstream PR 17, Wahid Saleemi);
-  - Arabic punctuation and the Arabic name in spoken replies (upstream PR 18, Mohammed Lubbad);
-  - the Home Assistant 2026.10 check in the setup script (upstream PR 8, Scott Kidder).
+  - replies whose content is a list of parts are spoken (upstream [PR 14](https://github.com/majorminorlabs/hermes-voice/pull/14) by [Sanjays2402](https://github.com/Sanjays2402), fixes [issue 13](https://github.com/majorminorlabs/hermes-voice/issues/13));
+  - malformed gateway replies become a spoken error instead of a crash (upstream [PR 10](https://github.com/majorminorlabs/hermes-voice/pull/10) by [Sanjays2402](https://github.com/Sanjays2402), fixes [issue 9](https://github.com/majorminorlabs/hermes-voice/issues/9));
+  - snake_case stays whole in speech, and a fallback follows a tool that ends the turn (upstream [PR 12](https://github.com/majorminorlabs/hermes-voice/pull/12) by [iamdrupadh](https://github.com/iamdrupadh));
+  - "no more video" turns the camera off (upstream [PR 16](https://github.com/majorminorlabs/hermes-voice/pull/16) by [Sanjays2402](https://github.com/Sanjays2402), fixes [issue 15](https://github.com/majorminorlabs/hermes-voice/issues/15));
+  - a separate line for timeouts, empty or unset falls back to the fallback (upstream [PR 17](https://github.com/majorminorlabs/hermes-voice/pull/17) by [wahidsaleemi](https://github.com/wahidsaleemi));
+  - Arabic punctuation and the Arabic name in spoken replies (upstream [PR 18](https://github.com/majorminorlabs/hermes-voice/pull/18) by [mlubbad](https://github.com/mlubbad));
+  - the Home Assistant 2026.10 check in the setup script (upstream [PR 8](https://github.com/majorminorlabs/hermes-voice/pull/8) by [skidder](https://github.com/skidder), fixes [issue 7](https://github.com/majorminorlabs/hermes-voice/issues/7)).
 - New option "Other names not to say aloud": the speaker's other wake words, one per line. "Hey Alfred" in
   a reply becomes "the wake word"; "Kanye = Ye" also replaces the bare name, for a wake word whose name comes
   up in replies.
