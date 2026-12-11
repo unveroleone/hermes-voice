@@ -1,0 +1,96 @@
+# Home Assistant Voice PE firmware with two own wake words, "Hey Alfred" and "Hey Kanye".
+# The official firmware as a package, plus the two models, no speech detector in front of them, a pause of
+# the wake words while the speaker listens, and an action that picks the wake word a follow-up answers to.
+# Wi-Fi and the API key Home Assistant set stay in the device's flash, so the device keeps both.
+# Build: esphome compile voice-pe.yaml, then esphome upload voice-pe.yaml --device <the speaker's IP>.
+# Rollback: flash the official firmware from https://esphome.github.io/home-assistant-voice-pe/ over USB.
+substitutions:
+  # Keep the name Home Assistant already knows (Settings -> Devices -> the Voice PE), so it stays the same device.
+  name: home-assistant-voice-xxxxxx
+  friendly_name: Home Assistant Voice xxxxxx
+
+packages:
+  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.11.0
+
+esphome:
+  name: ${name}
+  name_add_mac_suffix: false
+  friendly_name: ${friendly_name}
+
+# No SSID here: the device uses the Wi-Fi it saved, set over USB with Improv if it ever needs a new one.
+improv_serial:
+
+micro_wake_word:
+  # No speech detector in front of the wake words: on recordings through the speaker it blocked about one
+  # call in ten that the wake word model had caught, more from across the room.
+  vad: !remove
+  models:
+    # The .json manifests and .tflite models from wakeword/pipeline.py, next to this file.
+    - model: models/hey_alfred.json
+      id: hey_alfred
+    - model: models/hey_kanye.json
+      id: hey_kanye
+
+# The package stops a running conversation whenever a wake word fires, so "okay, Alfred, do it" as the answer
+# to a follow-up question ended the conversation. The wake word engine pauses while the speaker listens and
+# starts again once the words are in, so "Stop" still stops a reply.
+# Stopping takes the engine a moment (is_running stays true until it has stopped), so the resume waits for
+# it, and it never starts while a run is listening. An interval starts it on any other way out of a run (the
+# center button, a dropped run): voice_assistant's on_idle only fires in continuous mode.
+voice_assistant:
+  on_listening:
+    - micro_wake_word.stop:
+  on_stt_end:
+    - script.execute: resume_wake_words
+  on_error:
+    - script.execute: resume_wake_words
+  on_end:
+    - script.execute: resume_wake_words
+  on_client_disconnected:
+    - script.execute: resume_wake_words
+
+script:
+  - id: resume_wake_words
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            not:
+              micro_wake_word.is_running:
+          timeout: 3s
+      - if:
+          condition:
+            and:
+              - not:
+                  micro_wake_word.is_running:
+              - lambda: |-
+                  return id(voice_assistant_phase) != ${voice_assist_waiting_for_command_phase_id} &&
+                         id(voice_assistant_phase) != ${voice_assist_listening_for_command_phase_id};
+          then:
+            - micro_wake_word.start:
+
+interval:
+  - interval: 5s
+    then:
+      - if:
+          condition:
+            and:
+              - api.connected:
+              - not:
+                  voice_assistant.is_running:
+              - not:
+                  micro_wake_word.is_running:
+          then:
+            - micro_wake_word.start:
+
+# When the speaker talks first (assist_satellite.start_conversation, a morning briefing), it opens the
+# microphone afterwards with the last wake word it heard, and Home Assistant picks the assistant by that
+# phrase: after an evening with Kanye, the answer to Alfred's question went to Kanye. Call this action from
+# Home Assistant with "Hey Alfred" before Alfred speaks (esphome.<device>_set_follow_up_wake_word).
+api:
+  actions:
+    - action: set_follow_up_wake_word
+      variables:
+        phrase: string
+      then:
+        - lambda: id(va).set_wake_word(phrase);
