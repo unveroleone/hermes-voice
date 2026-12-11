@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+import dataclasses
 from datetime import datetime
+import re
 from typing import Any, Literal
 
 from homeassistant.components import conversation
@@ -59,6 +61,35 @@ def time_context(now: datetime) -> str:
     when = f"{now:%A}, {now:%B} {now.day}, {now.year}, {hour}:{now:%M} {'AM' if now.hour < 12 else 'PM'}"
     zone = getattr(now.tzinfo, "key", None) or now.tzname() or "local time"
     return f"Current local date and time: {when} ({zone})."
+
+
+_SENTENCE = re.compile("(?<=[.!?\u061f])[\"'\u201d\u2019)\\]]*\\s+")
+
+
+def asks_question(text: str) -> bool:
+    """One of the last two sentences is a question.
+
+    Home Assistant listens again only when the reply's very last character is a question mark. Hermes often
+    adds a sentence after its question ("Which one, or both? I can't turn them back on by myself."), and the
+    speaker went quiet while the user was meant to answer.
+    """
+    sentences = [x.strip().rstrip("\"'\u201d\u2019)]") for x in _SENTENCE.split(text or "") if x.strip()]
+    return any(x.endswith(("?", "\u061f")) for x in sentences[-2:])
+
+
+def result_with_follow_up(
+    user_input: conversation.ConversationInput, chat_log: conversation.ChatLog
+) -> conversation.ConversationResult:
+    """Home Assistant's result, listening again when the reply asks something near its end."""
+    result = conversation.async_get_result_from_chat_log(user_input, chat_log)
+    last = chat_log.content[-1] if chat_log.content else None
+    if (
+        not result.continue_conversation
+        and isinstance(last, conversation.AssistantContent)
+        and asks_question(last.content or "")
+    ):
+        result = dataclasses.replace(result, continue_conversation=True)
+    return result
 
 
 def with_notes(text: str, notes: list[str]) -> str:
@@ -194,7 +225,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
             ):
                 pass
             screen.done()
-            return conversation.async_get_result_from_chat_log(user_input, chat_log)
+            return result_with_follow_up(user_input, chat_log)
 
         try:
             reply = await data.client.async_chat(**request)
@@ -211,7 +242,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
         chat_log.async_add_assistant_content_without_tools(
             conversation.AssistantContent(agent_id=user_input.agent_id, content=text)
         )
-        return conversation.async_get_result_from_chat_log(user_input, chat_log)
+        return result_with_follow_up(user_input, chat_log)
 
     async def _say_now(
         self, user_input: conversation.ConversationInput, chat_log: conversation.ChatLog, text: str

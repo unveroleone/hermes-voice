@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The speaker listens again when one of the reply's last two sentences is a question. Home Assistant only
+  does that when the very last character is a question mark, and Hermes often adds a sentence after asking
+  ("Which one? I can only switch one.").
 - Several personas on one Hermes profile: one entry per gateway URL and display name, for example one per
   wake word on the same speaker. Each gets its own voice instruction, and when entries share a profile each
   keeps its own Hermes sessions ("ha-<name>-..."), so they never see each other's history. Single entries

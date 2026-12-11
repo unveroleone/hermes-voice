@@ -22,6 +22,7 @@ from custom_components.hermes_voice.const import (
     CONF_MODEL,
     CONF_SEND_TIME,
     CONF_SESSION_MODE,
+    CONF_STREAM,
     CONF_TIMEOUT_MESSAGE,
     CONF_USER_KEY,
     CONF_VOICE_CLEANUP,
@@ -33,8 +34,10 @@ from custom_components.hermes_voice.const import (
     DOMAIN,
     SESSION_PER_DEVICE,
 )
+from custom_components.hermes_voice.conversation import asks_question
 
 from .conftest import BASE, KEY, MODELS, make_entry, reply
+from .test_streaming import SSE, chunk as sse_chunk, stream as sse
 
 AGENT = "conversation.voice_spike"
 CHAT = f"{BASE}/chat/completions"
@@ -379,6 +382,39 @@ async def test_custom_fallback_message(hass: HomeAssistant, aioclient_mock: Aioh
     await _setup(hass, aioclient_mock, {CONF_FALLBACK_MESSAGE: "Brain offline."})
     aioclient_mock.post(CHAT, status=401, json={"error": {"message": "bad key"}})
     assert _speech(await _say(hass, "hello")) == "Brain offline."
+
+
+@pytest.mark.parametrize(
+    ("text", "asks"),
+    [
+        ("Which one, or both? I can't turn them back on by myself.", True),
+        ('Shall I play it? "Yes" or "no" works.', True),
+        ("Done.", False),
+        ("Is it on? Yes. The light is on.", False),
+        ("Welches Licht?", True),
+        ("", False),
+    ],
+)
+def test_asks_question(text: str, asks: bool) -> None:
+    """A question in one of the last two sentences counts."""
+    assert asks_question(text) is asks
+
+
+@pytest.mark.parametrize("streamed", [True, False])
+@pytest.mark.parametrize(
+    ("text", "listens"),
+    [("Which light, the desk or the ceiling? I can only switch one.", True), ("Done.", False)],
+)
+async def test_question_near_the_end_keeps_listening(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, streamed: bool, text: str, listens: bool
+) -> None:
+    """A reply that asks and then adds a sentence still opens the microphone again."""
+    await _setup(hass, aioclient_mock, {CONF_STREAM: streamed})
+    if streamed:
+        aioclient_mock.post(CHAT, text=sse(sse_chunk(text), sse_chunk(finish="stop")), headers=SSE)
+    else:
+        aioclient_mock.post(CHAT, json=reply(text))
+    assert (await _say(hass, "Turn on the light.")).continue_conversation is listens
 
 
 async def test_setup_not_ready(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
