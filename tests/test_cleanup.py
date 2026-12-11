@@ -101,3 +101,8 @@ def test_wake_names_need_avoid_name() -> None:
 def test_wake_names_backslash_is_text() -> None:
     """A backslash in the spoken word is kept as text, not read as a regex group reference."""
     assert clean_for_voice("Play Kanye.", wake_names="Kanye = Y\\1e") == "Play Y\\1e."
+
+
+def test_wake_names_ending_in_punctuation() -> None:
+    """A name that ends in a full stop is still found."""
+    assert clean_for_voice("Ask Dr. Who.", wake_names="Dr. = the doctor") == "Ask the doctor Who."

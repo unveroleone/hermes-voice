@@ -139,9 +139,13 @@ def wake_name_swaps(wake_names: str) -> tuple[tuple[re.Pattern[str], str], ...]:
         if not words:
             continue
         name_re = r"\s+".join(re.escape(w) for w in words)
-        swaps.append((re.compile(rf"\b(?:hey|okay|ok|yo),?\s+{name_re}\b", re.IGNORECASE), "the wake word"))
+        # (?<!\w) and (?!\w) rather than \b: a name may end in a full stop ("Dr.").
+        swaps.append(
+            (re.compile(rf"\b(?:hey|okay|ok|yo),?\s+{name_re}(?!\w)", re.IGNORECASE), "the wake word")
+        )
         if spoken.strip():
-            swaps.append((re.compile(rf"\b{name_re}\b", re.IGNORECASE), spoken.strip().replace("\\", "\\\\")))
+            bare = re.compile(rf"(?<!\w){name_re}(?!\w)", re.IGNORECASE)
+            swaps.append((bare, spoken.strip().replace("\\", "\\\\")))
     return tuple(swaps)
 
 
