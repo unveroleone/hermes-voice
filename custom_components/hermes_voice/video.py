@@ -17,9 +17,7 @@ VIDEO_IDLE = 300.0  # seconds without a turn before video mode ends by itself
 NUDGE = 3  # replies in a row without the camera before the screen asks "done with the camera?"
 LOOK_TOOL = "look"  # Hermes Eye's tool (extras/eye), called mcp__<server>__look by Hermes
 
-_FILLER = re.compile(
-    r"^(?:ok(?:ay)?|alright|all right|hey|hermes|please|and|so|now|um|uh|yes|yeah|no)\s+"
-)
+_FILLER = re.compile(r"^(?:ok(?:ay)?|alright|all right|hey|hermes|please|and|so|now|um|uh|yes|yeah|no)\s+")
 _CAMERA = r"(?:the )?(?:camera|video)"
 COMMANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
