@@ -215,6 +215,23 @@ async def test_tool_then_nothing_follows_working_phrase(
     assert _assistant_text(hass, result) == f"{DEFAULT_WORKING_PHRASE} {DEFAULT_FALLBACK_MESSAGE}"
 
 
+async def test_text_then_tool_then_nothing_speaks_fallback(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Text before a tool is not the answer: when nothing follows the tool, the fallback is spoken."""
+    await _setup(hass, aioclient_mock)
+    aioclient_mock.post(
+        CHAT,
+        text=stream(
+            chunk("Let me check. "), tool("c1", "running"), tool("c1", "completed"), chunk(finish="stop")
+        ),
+        headers=SSE,
+    )
+    result = await _say(hass)
+    assert _speech(result) == DEFAULT_FALLBACK_MESSAGE
+    assert _assistant_text(hass, result) == f"Let me check. {DEFAULT_FALLBACK_MESSAGE}"
+
+
 async def test_error_after_text_keeps_text(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """What was already said stays; the fallback follows."""
     await _setup(hass, aioclient_mock)
@@ -250,6 +267,13 @@ async def test_malformed_frame_falls_back(hass: HomeAssistant, aioclient_mock: A
     assert _speech(await _say(hass)) == DEFAULT_FALLBACK_MESSAGE
 
 
+async def test_choices_string_falls_back(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """A stream frame whose choices is a string: fallback, not an empty reply taken as text."""
+    await _setup(hass, aioclient_mock)
+    aioclient_mock.post(CHAT, text=stream('data: {"choices": "bad"}\n\n'), headers=SSE)
+    assert _speech(await _say(hass)) == DEFAULT_FALLBACK_MESSAGE
+
+
 async def test_content_parts_streamed(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """A streamed delta whose content is a list of parts is spoken."""
     await _setup(hass, aioclient_mock)
@@ -258,6 +282,7 @@ async def test_content_parts_streamed(hass: HomeAssistant, aioclient_mock: Aioht
         text=stream(
             chunk(
                 [
+                    {"type": "reasoning", "text": "The user wants the weather."},
                     {"type": "text", "text": "It is sunny"},
                     {"type": "text", "text": " in Dallas."},
                 ]

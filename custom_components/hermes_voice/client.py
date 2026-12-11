@@ -75,15 +75,17 @@ def _text_content(content: Any) -> str:
 
     OpenAI allows content to be a string or a list of content parts; Hermes
     passes provider replies through, so join the text parts instead of
-    crashing on a list.
+    crashing on a list. Other parts (reasoning, refusals, images) are not spoken.
     """
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         return "".join(
-            part.get("text") or ""
+            part["text"]
             for part in content
-            if isinstance(part, dict) and isinstance(part.get("text"), str)
+            if isinstance(part, dict)
+            and part.get("type") in (None, "text", "output_text")
+            and isinstance(part.get("text"), str)
         )
     return ""
 
@@ -297,6 +299,8 @@ class HermesClient:
                         continue  # other Hermes events (status, approval) are not spoken
                     try:
                         choices = frame.get("choices") or [{}]
+                        if not isinstance(choices, list):
+                            raise TypeError("choices is not a list")
                         choice = choices[0] if isinstance(choices[0], dict) else {}
                         delta = choice.get("delta") or {}
                         finish = choice.get("finish_reason")
