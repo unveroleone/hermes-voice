@@ -66,12 +66,44 @@ copy that knows your voice. It stays on your computer.
 
 This is the full training run (the downloads and about 2 hours). A faster fine-tune is not built yet.
 
+## Your own wake word
+
+The pipeline trains any phrase, not only "hey hermes". Give it the phrase, the words that sound close to it
+(near misses, which it learns to ignore) and the name for the manifest. The files are named after the wake
+word: `--wake-word "Hey Alfred"` writes `hey_alfred.tflite` and `hey_alfred.json`.
+
+```bash
+wakeword/train.sh --work wakeword/work/alfred --run hey_alfred_v1 --wake-word "Hey Alfred" \
+  --phrase "hey alfred" --phrase "okay alfred" --phrase "hey al fred" \
+  --near-miss "hey alfredo" --near-miss "alfred" --near-miss "hey albert" --near-miss "hey wilfred" \
+  --near-miss "hey alpha" --near-miss "okay google"
+```
+
+- **Check how Piper says it.** The clips come from a text-to-speech voice, and it can say your phrase wrong:
+  Piper reads "kanye" as "can I", so half the clips taught "hey can I" and the model woke on chatter. Run a
+  few generated clips through speech-to-text, and spell the phrase the way it sounds ("hey kahn yay").
+- **Near misses** are the best defence against false wakes: the name alone, names that rhyme, your other
+  wake words, and the phrases the spelling trick can collide with ("hey can you" for "hey kahn yay").
+- **Two wake words on one speaker:** train each with the other one's phrases as near misses, and with
+  `--my-negatives <folder>` give it your own recordings of the other phrase. Without that, a model trained on
+  your voice learns "your voice" as much as the phrase: ours woke on 9 to 15 % of the other wake word.
+- **`--my-voice-weight`** (default 1.0, synthetic clips 2.0) raises the weight of your own clips. Use 3.0 for
+  clips recorded through the speaker itself, the only audio that sounds like what it hears.
+- `--neg-weight` (default 20) trades misses for fewer false wakes; 40 helped a short, common-sounding phrase.
+- A second model can reuse the first one's downloads and long-audio features: link `downloads`, `raw`,
+  `sets/{speech,noise_train,noise_test,party_train,rirs,ambient_validation,ambient_test}` and the matching
+  `features/` folders into its `--work` folder before you run it.
+
+The [Voice PE guide](../devices/voice-pe/README.md) puts two own wake words on a Home Assistant Voice PE,
+with the numbers from a real room.
+
 ## Using the model
 
 - **echo-dot-assist** accepts a microWakeWord `.tflite` with its `.json` manifest (marked experimental there):
   https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#wake-word.
   Tested on a second-generation Echo Dot and an Echo Show 5 (1st gen) running echo-dot-assist.
-- ESPHome devices: `micro_wake_word: models: - model: <url or path to hey_hermes.json>`. Not tested here.
+- ESPHome devices such as the Home Assistant Voice PE: `micro_wake_word: models: - model: <path to the .json>`
+  in your own firmware build, see [devices/voice-pe](../devices/voice-pe/README.md).
 - `probability_cutoff` in the manifest comes from the evaluation; tune it on the device if it triggers too
   often or too rarely.
 

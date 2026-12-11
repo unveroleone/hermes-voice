@@ -153,9 +153,10 @@ def _synthesize(work: Path, phrases: list[str], total: int, batch: int, out: Pat
     log(f"generate: {n} {tag} clips in {out}")
 
 
-def stage_generate(work: Path, phrases: list[str], samples: int, batch: int, near: int) -> None:
+def stage_generate(work: Path, phrases: list[str], samples: int, batch: int, near: int,
+                   near_misses: list[str] | None = None) -> None:
     _synthesize(work, phrases, samples, batch, work / "sets" / "positive", "positive")
-    _synthesize(work, NEAR_MISSES, near, batch, work / "sets" / "near_miss", "near_miss")
+    _synthesize(work, near_misses or NEAR_MISSES, near, batch, work / "sets" / "near_miss", "near_miss")
 
 
 # ------------------------------------------------------------------------------------------- prepare --
@@ -229,10 +230,10 @@ def _link_all(files: list[Path], out_dir: Path) -> None:
             dst.symlink_to(f)
 
 
-def stage_prepare(work: Path, limit: int | None, my_voice: Path | None) -> None:
+def stage_prepare(work: Path, limit: int | None, my_voice: Path | None, my_negatives: Path | None = None) -> None:
     raw, sets, dl = work / "raw", work / "sets", work / "downloads"
     done = sets / ".prepared"
-    if done.exists() and not my_voice:
+    if done.exists() and not my_voice and not my_negatives:
         log("prepare: already done")
         return
     rnd = random.Random(10)
@@ -294,6 +295,16 @@ def stage_prepare(work: Path, limit: int | None, my_voice: Path | None) -> None:
             for f in files:
                 shutil.copy2(f, sets / d / f.name)
         log(f"prepare: your voice: {len(clips) - cut} clips to train, {cut} to test")
+    # Your voice saying something else (the other wake word): all of it trains as a negative.
+    if my_negatives:
+        clips = sorted(p for p in my_negatives.glob("*.wav"))
+        if not clips:
+            sys.exit(f"--my-negatives {my_negatives}: no clips")
+        shutil.rmtree(sets / "my_negatives", ignore_errors=True)
+        (sets / "my_negatives").mkdir(parents=True)
+        for f in clips:
+            shutil.copy2(f, sets / "my_negatives" / f.name)
+        log(f"prepare: your voice, negatives: {len(clips)} clips")
     done.write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))
     log("prepare: done")
 
@@ -372,7 +383,7 @@ def _long_features(work: Path, name: str, src: Path, pattern: str, folder: str, 
     log(f"features: {tag} done")
 
 
-FEATURE_SETS = ("positive", "near_miss", "my_voice", "speech", "noise", "party", "ambient")
+FEATURE_SETS = ("positive", "near_miss", "my_voice", "my_negatives", "speech", "noise", "party", "ambient")
 
 
 def stage_features(work: Path, only: list[str] | None, shard: tuple[int, int] | None = None) -> None:
@@ -386,6 +397,8 @@ def stage_features(work: Path, only: list[str] | None, shard: tuple[int, int] | 
     if "my_voice" in want and (sets / "my_voice_train").exists():
         # Few clips: each is augmented many times. The held-out 20 % is tested by `evaluate`, not here.
         _clip_features(work, "my_voice", sets / "my_voice_train", (("training", None, 40, 10),))
+    if "my_negatives" in want and (sets / "my_negatives").exists():
+        _clip_features(work, "my_negatives", sets / "my_negatives", (("training", None, 40, 10),))
     if "speech" in want:
         if shard:
             _long_features(work, "speech", sets / "speech", "*.flac", "training", True, shard)
@@ -408,7 +421,7 @@ def stage_features(work: Path, only: list[str] | None, shard: tuple[int, int] | 
 
 
 def training_config(work: Path, steps: list[int], lrs: list[float], run_name: str, neg_weight: float = 20,
-                    near_weight: float = 3.0) -> Path:
+                    near_weight: float = 3.0, my_weight: float = 1.0, my_neg_weight: float = 3.0) -> Path:
     import yaml
 
     f = work / "features"
@@ -420,10 +433,12 @@ def training_config(work: Path, steps: list[int], lrs: list[float], run_name: st
     feats = [{"features_dir": str(f / "positive"), "sampling_weight": 2.0, "penalty_weight": 1.0, "truth": True,
               "truncation_strategy": "truncate_start", "type": "mmap"}]
     if (f / "my_voice" / ".done").exists():
-        feats.append({"features_dir": str(f / "my_voice"), "sampling_weight": 1.0, "penalty_weight": 1.0,
+        feats.append({"features_dir": str(f / "my_voice"), "sampling_weight": my_weight, "penalty_weight": 1.0,
                       "truth": True, "truncation_strategy": "truncate_start", "type": "mmap"})
     feats += [neg("near_miss", near_weight, "truncate_start"), neg("speech", 10.0), neg("party", 10.0), neg("noise", 5.0),
               neg("ambient_validation", 0.0, "split"), neg("ambient_test", 0.0, "split")]
+    if (f / "my_negatives" / ".done").exists():
+        feats.append(neg("my_negatives", my_neg_weight, "truncate_start"))
     cfg = {"window_step_ms": 10, "train_dir": str(work / "trained_models" / run_name), "features": feats,
            "training_steps": steps, "positive_class_weight": [1] * len(steps), "negative_class_weight": [neg_weight] * len(steps),
            "learning_rates": lrs, "batch_size": 128,
@@ -438,8 +453,8 @@ def training_config(work: Path, steps: list[int], lrs: list[float], run_name: st
 
 
 def stage_train(work: Path, steps: list[int], lrs: list[float], run_name: str, neg_weight: float = 20,
-                near_weight: float = 3.0) -> None:
-    cfg = training_config(work, steps, lrs, run_name, neg_weight, near_weight)
+                near_weight: float = 3.0, my_weight: float = 1.0, my_neg_weight: float = 3.0) -> None:
+    cfg = training_config(work, steps, lrs, run_name, neg_weight, near_weight, my_weight, my_neg_weight)
     run([sys.executable, "-m", "microwakeword.model_train_eval", f"--training_config={cfg}",
          "--train", "1", "--restore_checkpoint", "1", "--test_tf_nonstreaming", "0",
          "--test_tflite_nonstreaming", "0", "--test_tflite_nonstreaming_quantized", "0",
@@ -572,19 +587,22 @@ def stage_evaluate(work: Path, cutoffs: list[float], model: Path | None = None, 
 # -------------------------------------------------------------------------------------------- export --
 
 
-def stage_export(work: Path, out: Path, cutoff: float, arena: int, run_name: str = "hey_hermes") -> None:
+def stage_export(work: Path, out: Path, cutoff: float, arena: int, run_name: str = "hey_hermes",
+                 wake_word: str = "Hey Hermes") -> None:
     src = _model_path(work, run_name)
     if not src.exists():
         sys.exit(f"export: no trained model at {src}")
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, out / "hey_hermes.tflite")
-    manifest = {"type": "micro", "wake_word": "Hey Hermes", "author": "hermes-voice contributors",
-                "website": "https://github.com/majorminorlabs/hermes-voice", "model": "hey_hermes.tflite",
+    # Files named after the wake word ("Hey Alfred" -> hey_alfred.tflite), whatever the run is called.
+    stem = re.sub(r"[^a-z0-9]+", "_", wake_word.lower()).strip("_") or run_name
+    shutil.copy2(src, out / f"{stem}.tflite")
+    manifest = {"type": "micro", "wake_word": wake_word, "author": "hermes-voice contributors",
+                "website": "https://github.com/majorminorlabs/hermes-voice", "model": f"{stem}.tflite",
                 "trained_languages": ["en"], "version": 2,
                 "micro": {"probability_cutoff": cutoff, "feature_step_size": 10, "sliding_window_size": 5,
                           "tensor_arena_size": arena, "minimum_esphome_version": "2024.7.0"}}
-    (out / "hey_hermes.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    log(f"export: {out / 'hey_hermes.tflite'} + hey_hermes.json")
+    (out / f"{stem}.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    log(f"export: {out / (stem + '.tflite')} + {stem}.json")
 
 
 def main() -> None:
@@ -593,6 +611,9 @@ def main() -> None:
     p.add_argument("--work", type=Path, default=HERE / "work" / "permissive")
     p.add_argument("--out", type=Path, default=HERE / "model")
     p.add_argument("--my-voice", type=Path, help="folder of your own 'hey hermes' clips (record.py makes them)")
+    p.add_argument("--my-negatives", type=Path,
+                   help="folder of your own clips of other phrases (another wake word): trained as negatives")
+    p.add_argument("--my-negatives-weight", type=float, default=3.0, help="sampling weight of --my-negatives")
     p.add_argument("--samples", type=int, default=3000, help="synthetic wake word clips (upstream notebook: 1000)")
     p.add_argument("--near-misses", type=int, default=2000, help="synthetic near-miss clips")
     p.add_argument("--batch", type=int, default=50, help="piper generation batch size (GPU: 100)")
@@ -601,10 +622,14 @@ def main() -> None:
     p.add_argument("--run", default="hey_hermes", help="name of the training run (its own folder)")
     p.add_argument("--neg-weight", type=float, default=20, help="negative_class_weight (higher: fewer false wakes)")
     p.add_argument("--near-weight", type=float, default=3.0, help="sampling weight of the near-miss phrases")
+    p.add_argument("--my-voice-weight", type=float, default=1.0,
+                   help="sampling weight of your own clips (the synthetic wake word clips have 2.0)")
     p.add_argument("--limit", type=int, help="cap files per set (quick test runs)")
     p.add_argument("--only", action="append", choices=FEATURE_SETS, help="features: just these sets")
     p.add_argument("--shard", help=argparse.SUPPRESS)  # k/n: one part of the speech set (run by features itself)
     p.add_argument("--phrase", action="append", help="phrase(s) to synthesize; default: hey hermes + phonetic variants")
+    p.add_argument("--near-miss", action="append", help="near-miss phrase(s); default: the hey hermes list")
+    p.add_argument("--wake-word", default="Hey Hermes", help="export: wake word name in the manifest")
     p.add_argument("--cutoff", type=float, default=0.9, help="probability_cutoff written to the manifest")
     p.add_argument("--cutoffs", default="0.5,0.6,0.7,0.8,0.85,0.9,0.95", help="evaluate: cutoffs to report")
     p.add_argument("--model", type=Path, help="evaluate: another .tflite (e.g. the previous model) instead of the new one")
@@ -616,20 +641,20 @@ def main() -> None:
     if s in ("download", "all"):
         stage_download(a.work)
     if s in ("generate", "all"):
-        stage_generate(a.work, a.phrase or DEFAULT_PHRASES, a.samples, a.batch, a.near_misses)
+        stage_generate(a.work, a.phrase or DEFAULT_PHRASES, a.samples, a.batch, a.near_misses, a.near_miss)
     if s in ("prepare", "all"):
-        stage_prepare(a.work, a.limit, a.my_voice)
+        stage_prepare(a.work, a.limit, a.my_voice, a.my_negatives)
     if s in ("features", "all"):
         stage_features(a.work, a.only, tuple(int(x) for x in a.shard.split("/")) if a.shard else None)
     if s in ("train", "all"):
         stage_train(a.work, [int(x) for x in a.steps.split(",")], [float(x) for x in a.lr.split(",")], a.run,
-                    a.neg_weight, a.near_weight)
+                    a.neg_weight, a.near_weight, a.my_voice_weight, a.my_negatives_weight)
     if s in ("evaluate", "all"):
         cut = [float(c) for c in a.cutoffs.split(",")]
         model = a.model or _model_path(a.work, a.run)
         stage_evaluate(a.work, cut, model, f"evaluation-{a.model.stem if a.model else a.run}.json")
     if s in ("export", "all"):
-        stage_export(a.work, a.out, a.cutoff, a.arena, a.run)
+        stage_export(a.work, a.out, a.cutoff, a.arena, a.run, a.wake_word)
 
 
 if __name__ == "__main__":

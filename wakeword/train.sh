@@ -28,4 +28,4 @@ fi
 "$VENV/bin/pip" freeze --exclude-editable > "$HERE/requirements.lock.$(uname -s | tr A-Z a-z)-$(uname -m).txt"
 BATCH=50; command -v nvidia-smi >/dev/null && BATCH=100
 "$VENV/bin/python" "$HERE/pipeline.py" all --batch "$BATCH" "$@"
-echo "Done: $HERE/model/hey_hermes.tflite and hey_hermes.json"
+echo "Done: the export line above names the model files"
