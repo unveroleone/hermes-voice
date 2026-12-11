@@ -19,6 +19,7 @@ from custom_components.hermes_voice.const import (
     CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
+    CONF_IGNORE_OVERHEARD,
     CONF_MODEL,
     CONF_SEND_TIME,
     CONF_SESSION_MODE,
@@ -32,9 +33,10 @@ from custom_components.hermes_voice.const import (
     DEFAULT_TIMEOUT_MESSAGE,
     DEFAULT_VOICE_INSTRUCTION,
     DOMAIN,
+    OVERHEARD_INSTRUCTION,
     SESSION_PER_DEVICE,
 )
-from custom_components.hermes_voice.conversation import asks_question
+from custom_components.hermes_voice.conversation import asks_question, not_for_me
 
 from .conftest import BASE, KEY, MODELS, make_entry, reply
 from .test_streaming import SSE, chunk as sse_chunk, stream as sse
@@ -219,6 +221,48 @@ async def test_custom_and_empty_voice_instruction(
     await _say(hass, "hi")
     body, _ = _chat_calls(aioclient_mock)[0]
     assert body["messages"] == [{"role": "user", "content": "hi"}]
+
+
+async def test_overheard_instruction_option(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """With the option on, the overheard instruction follows the voice instruction in the system message."""
+    await _setup(hass, aioclient_mock, {CONF_IGNORE_OVERHEARD: True})
+    aioclient_mock.post(CHAT, json=reply())
+    await _say(hass, "hi")
+    body, _ = _chat_calls(aioclient_mock)[0]
+    assert body["messages"][0]["content"] == f"{DEFAULT_VOICE_INSTRUCTION}\n{OVERHEARD_INSTRUCTION}"
+
+
+@pytest.mark.parametrize(
+    ("text", "marker"),
+    [
+        ("[not for me]", True),
+        (" **[Not for me].** ", True),
+        ("\u201c[not for me]\u201d", True),
+        ("[not for me] Sorry.", False),
+        ("not for me", False),
+        ("", False),
+    ],
+)
+def test_not_for_me(text: str, marker: bool) -> None:
+    """Only the marker, with quotes, emphasis or a full stop around it, counts."""
+    assert not_for_me(text) is marker
+
+
+@pytest.mark.parametrize("streamed", [True, False])
+async def test_not_for_me_stays_silent(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, streamed: bool
+) -> None:
+    """The marker is never spoken, there is no fallback, and the microphone does not open again."""
+    await _setup(hass, aioclient_mock, {CONF_STREAM: streamed})
+    if streamed:
+        aioclient_mock.post(
+            CHAT, text=sse(sse_chunk("[not "), sse_chunk("for me]"), sse_chunk(finish="stop")), headers=SSE
+        )
+    else:
+        aioclient_mock.post(CHAT, json=reply("[not for me]"))
+    result = await _say(hass, "and I will always love you")
+    assert _speech(result) == ""
+    assert result.continue_conversation is False
 
 
 async def test_local_time_sent(

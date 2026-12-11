@@ -27,6 +27,7 @@ CONF_SEND_TIME: Final = "send_time"
 CONF_AVOID_NAME: Final = "avoid_name"
 CONF_SCREEN_ACTIVITY: Final = "screen_activity"
 CONF_ACTIVITY_PORT: Final = "activity_port"
+CONF_IGNORE_OVERHEARD: Final = "ignore_overheard"
 
 SESSION_PER_CONVERSATION: Final = "per_conversation"
 SESSION_PER_DEVICE: Final = "per_device"
@@ -61,6 +62,16 @@ DEFAULT_SEND_TIME: Final = True
 DEFAULT_AVOID_NAME: Final = True
 DEFAULT_SCREEN_ACTIVITY: Final = ACTIVITY_PROFILE
 DEFAULT_ACTIVITY_PORT: Final = 8660
+# A speaker that wakes by mistake (song lyrics, the TV, a meeting) sends words that were not meant for Hermes.
+# With this on, the voice instruction asks Hermes to answer exactly NOT_FOR_ME then, and that reply is never
+# spoken: Home Assistant skips text-to-speech for an empty reply and does not listen again.
+DEFAULT_IGNORE_OVERHEARD: Final = False
+NOT_FOR_ME: Final = "[not for me]"
+OVERHEARD_INSTRUCTION: Final = (
+    "The speaker sometimes wakes by mistake. If the words were clearly not meant for you (song lyrics, a TV, "
+    f"people talking to each other, a meeting, a fragment), reply with exactly {NOT_FOR_ME} and nothing else, "
+    "and use no tools."
+)
 
 DEFAULT_OPTIONS: Final = {
     CONF_SESSION_MODE: DEFAULT_SESSION_MODE,
@@ -77,6 +88,7 @@ DEFAULT_OPTIONS: Final = {
     CONF_AVOID_NAME: DEFAULT_AVOID_NAME,
     CONF_SCREEN_ACTIVITY: DEFAULT_SCREEN_ACTIVITY,
     CONF_ACTIVITY_PORT: DEFAULT_ACTIVITY_PORT,
+    CONF_IGNORE_OVERHEARD: DEFAULT_IGNORE_OVERHEARD,
 }
 
 # Hermes API server headers (hermes-agent gateway/platforms/api_server_openai_routes.py).

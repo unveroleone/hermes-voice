@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New option "Stay quiet on overheard speech" (off by default): for a speaker that wakes by mistake on song
+  lyrics, the TV or a meeting. Hermes is asked to answer exactly `[not for me]` when the words were clearly
+  not meant for it; that reply is never spoken and the speaker does not listen again. The marker is honoured
+  with the option off too, for profiles that carry the rule in their own SOUL.md.
 - The speaker listens again when one of the reply's last two sentences is a question. Home Assistant only
   does that when the very last character is a question mark, and Hermes often adds a sentence after asking
   ("Which one? I can only switch one.").

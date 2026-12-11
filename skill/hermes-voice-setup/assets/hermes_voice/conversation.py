@@ -25,6 +25,7 @@ from .const import (
     CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
+    CONF_IGNORE_OVERHEARD,
     CONF_SEND_TIME,
     CONF_SESSION_MODE,
     CONF_STREAM,
@@ -39,6 +40,8 @@ from .const import (
     DOMAIN,
     LOGGER,
     MAX_HEADER_LEN,
+    NOT_FOR_ME,
+    OVERHEARD_INSTRUCTION,
 )
 from .screen import ScreenHub, async_get_hub
 from .session import persona_session_id
@@ -90,6 +93,17 @@ def result_with_follow_up(
     ):
         result = dataclasses.replace(result, continue_conversation=True)
     return result
+
+
+_NOT_FOR_ME = re.sub(r"\s", "", NOT_FOR_ME)
+
+
+def not_for_me(text: str) -> bool:
+    """The reply is only the marker for words that were not meant for the speaker (see OVERHEARD_INSTRUCTION).
+
+    Quotes, emphasis and spaces around it do not count: models sometimes wrap it in them.
+    """
+    return re.sub("[\\s.!\"'`*_\u201c\u201d\u2018\u2019]", "", text or "").lower() == _NOT_FOR_ME
 
 
 def with_notes(text: str, notes: list[str]) -> str:
@@ -198,6 +212,8 @@ class HermesConversationEntity(conversation.ConversationEntity):
         # turn to turn there (the clock, the recipe step, video mode) makes the model re-read the whole
         # history instead of reusing its prompt cache. Those lines ride on the user's message instead.
         system_parts = [self._opt(CONF_VOICE_INSTRUCTION) or ""]
+        if self._opt(CONF_IGNORE_OVERHEARD):
+            system_parts.append(OVERHEARD_INSTRUCTION)
         if user_input.extra_system_prompt:
             system_parts.append(user_input.extra_system_prompt)
         system_prompt = "\n".join(p for p in system_parts if p.strip()) or None
@@ -225,6 +241,13 @@ class HermesConversationEntity(conversation.ConversationEntity):
             ):
                 pass
             screen.done()
+            if not isinstance(chat_log.content[-1], conversation.AssistantContent):
+                # Only a not-for-me reply ends a streamed turn without assistant text (every other path says
+                # something). Home Assistant does not stream an empty message into the chat log, and without an
+                # assistant message the turn fails, so the empty reply is added here: nothing is spoken.
+                chat_log.async_add_assistant_content_without_tools(
+                    conversation.AssistantContent(agent_id=user_input.agent_id, content="")
+                )
             return result_with_follow_up(user_input, chat_log)
 
         try:
@@ -233,6 +256,8 @@ class HermesConversationEntity(conversation.ConversationEntity):
             text = reply.text
             if self._opt(CONF_VOICE_CLEANUP):
                 text = clean_for_voice(text, bool(self._opt(CONF_AVOID_NAME))) or text.strip()
+            if not_for_me(text):
+                text = ""
         except HermesError as err:
             self._log_failure(err, session_id)
             screen.error(err)
@@ -302,6 +327,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
         said_anything = False  # in this whole turn
         answer_text = False  # in the current assistant message
         open_tools: set[str] = set()
+        quiet = False  # the reply so far is only the not-for-me marker
         yield {"role": "assistant"}
 
         def assistant() -> list[conversation.AssistantContentDeltaDict]:
@@ -327,20 +353,28 @@ class HermesConversationEntity(conversation.ConversationEntity):
             said_anything = answer_text = True
             return {"content": text.strip() + "\n\n"}
 
+        def silent(piece: str) -> bool:
+            """Hold back the not-for-me marker when it comes before anything was said."""
+            nonlocal quiet
+            if not said_anything and not_for_me(piece):
+                quiet = True
+                return True
+            return False
+
         try:
             async for event in self.entry.runtime_data.client.async_chat_stream(**request):
                 if isinstance(event, ToolEvent):
                     screen.tool(event)
                 if isinstance(event, TextDelta):
                     screen.delta(event.text)
-                    if piece := chunker.feed(event.text):
+                    if (piece := chunker.feed(event.text)) and not silent(piece):
                         for d in assistant():
                             yield d
                         yield say(piece)
                 elif isinstance(event, ToolEvent) and event.running:
                     for d in assistant():
                         yield d
-                    if piece := chunker.flush():
+                    if (piece := chunker.flush()) and not silent(piece):
                         yield say(piece)
                     if not said_anything and working_phrase:
                         yield say(working_phrase)
@@ -367,7 +401,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
                         "tool_name": event.tool,
                         "result": llm.ToolResult(data={"status": "completed"}),
                     }
-            if piece := chunker.flush():
+            if (piece := chunker.flush()) and not silent(piece):
                 for d in assistant():
                     yield d
                 yield say(piece)
@@ -377,8 +411,9 @@ class HermesConversationEntity(conversation.ConversationEntity):
             for d in assistant():
                 yield d
             yield say(self._failure_message(err))
-        if not answer_text:
-            # The turn must end with something to say (e.g. Hermes stopped right after a tool).
+        if not answer_text and not (quiet and not said_anything):
+            # The turn must end with something to say (e.g. Hermes stopped right after a tool). A not-for-me
+            # reply says nothing on purpose: _async_handle_message adds the empty reply.
             for d in assistant():
                 yield d
             yield say(self._opt(CONF_FALLBACK_MESSAGE))
