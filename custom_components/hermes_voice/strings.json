@@ -11,7 +11,7 @@
         },
         "data_description": {
           "base_url": "/v1 is added if missing.",
-          "display_name": "Defaults to the profile name Hermes advertises."
+          "display_name": "Defaults to the profile name Hermes advertises. Give each entry its own name to add several personas on one Hermes profile, for example one per wake word."
         }
       },
       "reauth_confirm": {
@@ -28,7 +28,7 @@
       "no_models": "The gateway answered but advertised no model."
     },
     "abort": {
-      "already_configured": "This gateway URL is already configured.",
+      "already_configured": "This gateway URL is already configured with this display name.",
       "reauth_successful": "API key updated."
     }
   },

@@ -30,6 +30,19 @@ def conversation_session_id(conversation_id: str) -> str:
     return f"ha-{_safe(conversation_id)}"[:MAX_HEADER_LEN]
 
 
+def persona_session_id(session_id: str, display_name: str | None) -> str:
+    """Session id of one persona ("ha-<display name>-...") when several entries share a Hermes profile.
+
+    Home Assistant keeps one conversation id per satellite across its wake words, so two entries on one
+    profile ("Hey Alfred" and "Hey Kanye" on the same speaker) would share one Hermes session and each
+    other's history.
+    """
+    tag = _safe((display_name or "").strip().lower())
+    if not tag:
+        return session_id
+    return f"ha-{tag}-{session_id.removeprefix('ha-')}"[:MAX_HEADER_LEN]
+
+
 class SessionResolver:
     """Resolve the Hermes session id for a turn.
 

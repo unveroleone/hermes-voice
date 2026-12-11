@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Several personas on one Hermes profile: one entry per gateway URL and display name, for example one per
+  wake word on the same speaker. Each gets its own voice instruction, and when entries share a profile each
+  keeps its own Hermes sessions ("ha-<name>-..."), so they never see each other's history. Single entries
+  keep their session ids.
 - Spoken replies keep snake_case identifiers (`tool_call_id`, `file_name_here`). A single underscore is
   emphasis only at a word boundary, so text-to-speech no longer collapses a file name into one word.
 - A streamed turn that runs a tool and then says nothing speaks the fallback after the working phrase,

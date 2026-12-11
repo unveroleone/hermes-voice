@@ -14,8 +14,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.hermes_voice.const import (
+    CONF_API_KEY,
+    CONF_BASE_URL,
+    CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
+    CONF_MODEL,
     CONF_SEND_TIME,
     CONF_SESSION_MODE,
     CONF_TIMEOUT_MESSAGE,
@@ -23,8 +27,10 @@ from custom_components.hermes_voice.const import (
     CONF_VOICE_CLEANUP,
     CONF_VOICE_INSTRUCTION,
     DEFAULT_FALLBACK_MESSAGE,
+    DEFAULT_OPTIONS,
     DEFAULT_TIMEOUT_MESSAGE,
     DEFAULT_VOICE_INSTRUCTION,
+    DOMAIN,
     SESSION_PER_DEVICE,
 )
 
@@ -95,6 +101,31 @@ async def test_per_conversation_session(hass: HomeAssistant, aioclient_mock: Aio
         assert user["role"] == "user"
         assert user["content"].startswith("[Current local date and time: ")
         assert user["content"].endswith("]\n\n" + text)
+
+
+async def test_personas_keep_separate_sessions(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Two entries on one Hermes profile send "ha-<name>-<conversation_id>", so they never share history."""
+    await _setup(hass, aioclient_mock)
+    kanye = MockConfigEntry(
+        domain=DOMAIN,
+        title="Kanye",
+        unique_id=f"{BASE}#Kanye",
+        data={CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: "Kanye", CONF_MODEL: "voice-spike"},
+        options=dict(DEFAULT_OPTIONS),
+    )
+    kanye.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(kanye.entry_id)
+    await hass.async_block_till_done()
+    aioclient_mock.post(CHAT, json=reply("Sure."))
+    r1 = await _say(hass, "Hi.")
+    r2 = await conversation.async_converse(
+        hass, "Hi.", r1.conversation_id, Context(user_id="user1"), agent_id="conversation.kanye"
+    )
+    assert r2.conversation_id == r1.conversation_id
+    ids = [headers["X-Hermes-Session-Id"] for _, headers in _chat_calls(aioclient_mock)]
+    assert ids == [f"ha-voice_spike-{r1.conversation_id}", f"ha-kanye-{r1.conversation_id}"]
 
 
 async def test_same_opening_phrase_does_not_collide(

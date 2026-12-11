@@ -82,6 +82,38 @@ async def test_two_profiles_two_entries(hass: HomeAssistant, aioclient_mock: Aio
     assert r["reason"] == "already_configured"
 
 
+async def test_personas_share_one_profile(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """One URL with different display names makes one entry per persona; the same name twice aborts."""
+    aioclient_mock.get(f"{BASE}/models", json=MODELS)
+    for name in ("Alfred", "Kanye"):
+        r = await _start(hass)
+        r = await hass.config_entries.flow.async_configure(
+            r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: name}
+        )
+        assert r["type"] is FlowResultType.CREATE_ENTRY
+        assert r["title"] == name
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 2
+    r = await _start(hass)
+    r = await hass.config_entries.flow.async_configure(
+        r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: " Alfred "}
+    )
+    assert r["type"] is FlowResultType.ABORT
+    assert r["reason"] == "already_configured"
+
+
+async def test_persona_name_matches_older_entry(
+    hass: HomeAssistant, mock_models: AiohttpClientMocker
+) -> None:
+    """An entry made before personas (unique id = URL) still blocks a second entry with its name."""
+    make_entry().add_to_hass(hass)
+    r = await _start(hass)
+    r = await hass.config_entries.flow.async_configure(
+        r["flow_id"], {CONF_BASE_URL: BASE, CONF_API_KEY: KEY, CONF_DISPLAY_NAME: "Voice Spike"}
+    )
+    assert r["type"] is FlowResultType.ABORT
+    assert r["reason"] == "already_configured"
+
+
 async def test_user_flow_invalid_auth(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
     """401 -> invalid_auth."""
     aioclient_mock.get(f"{BASE}/models", status=401)

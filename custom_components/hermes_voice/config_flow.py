@@ -76,7 +76,7 @@ def _valid_url(url: str) -> bool:
 
 
 class HermesVoiceConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
-    """Add one Hermes profile (one gateway URL) per entry."""
+    """Add one Hermes profile (one gateway URL) per entry, or one per persona of a shared profile."""
 
     VERSION = 1
 
@@ -88,15 +88,20 @@ class HermesVoiceConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
                 errors[CONF_BASE_URL] = "invalid_url"
             else:
                 url = normalize_base_url(user_input[CONF_BASE_URL])
+                persona = (user_input.get(CONF_DISPLAY_NAME) or "").strip()
+                # One entry per URL, or per URL and display name: several personas can share one Hermes
+                # profile, each with its own name, voice instruction and sessions.
                 # raise_on_progress=False: an unfinished earlier attempt for the same URL (wrong key,
                 # gateway down) must not block this one; HA aborts it once this entry is created.
-                await self.async_set_unique_id(url, raise_on_progress=False)
+                await self.async_set_unique_id(
+                    f"{url}#{persona}" if persona else url, raise_on_progress=False
+                )
                 self._abort_if_unique_id_configured()
+                if persona:
+                    self._async_abort_entries_match({CONF_BASE_URL: url, CONF_DISPLAY_NAME: persona})
                 errors, models = await self._try(url, user_input[CONF_API_KEY])
                 if not errors:
-                    name = user_input.get(CONF_DISPLAY_NAME) or (
-                        models[0] if models else DEFAULT_DISPLAY_NAME
-                    )
+                    name = persona or (models[0] if models else DEFAULT_DISPLAY_NAME)
                     return self.async_create_entry(
                         title=name,
                         data={

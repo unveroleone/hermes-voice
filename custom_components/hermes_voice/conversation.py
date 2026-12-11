@@ -19,6 +19,7 @@ from .cleanup import VoiceChunker, clean_for_voice
 from .client import HermesError, HermesRateLimitError, HermesTimeoutError, TextDelta, ToolEvent
 from .const import (
     CONF_AVOID_NAME,
+    CONF_BASE_URL,
     CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
@@ -38,6 +39,7 @@ from .const import (
     MAX_HEADER_LEN,
 )
 from .screen import ScreenHub, async_get_hub
+from .session import persona_session_id
 
 PARALLEL_UPDATES = 0
 
@@ -108,6 +110,14 @@ class HermesConversationEntity(conversation.ConversationEntity):
     def _opt(self, key: str) -> Any:
         return self.entry.options.get(key, DEFAULT_OPTIONS[key])
 
+    def _shares_profile(self) -> bool:
+        """Another entry uses the same Hermes profile (a second persona): each keeps its own sessions."""
+        url = self.entry.data.get(CONF_BASE_URL)
+        return any(
+            other.entry_id != self.entry.entry_id and other.data.get(CONF_BASE_URL) == url
+            for other in self.hass.config_entries.async_entries(DOMAIN)
+        )
+
     async def async_added_to_hass(self) -> None:
         """Register as an agent."""
         await super().async_added_to_hass()
@@ -147,6 +157,8 @@ class HermesConversationEntity(conversation.ConversationEntity):
             user_id=user_id,
             idle_reset_minutes=float(self._opt(CONF_IDLE_RESET_MINUTES)),
         )
+        if self._shares_profile():
+            session_id = persona_session_id(session_id, self.entry.data.get(CONF_DISPLAY_NAME))
         if hub:
             # After tap to correct, Home Assistant starts a new conversation: keep Hermes' thread.
             session_id = hub.take_retry(user_input.device_id) or session_id
