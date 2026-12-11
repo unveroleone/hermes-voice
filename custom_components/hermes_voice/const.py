@@ -28,6 +28,8 @@ CONF_AVOID_NAME: Final = "avoid_name"
 CONF_SCREEN_ACTIVITY: Final = "screen_activity"
 CONF_ACTIVITY_PORT: Final = "activity_port"
 CONF_IGNORE_OVERHEARD: Final = "ignore_overheard"
+CONF_SEND_WEATHER: Final = "send_weather"
+CONF_WEATHER_ENTITY: Final = "weather_entity"
 
 SESSION_PER_CONVERSATION: Final = "per_conversation"
 SESSION_PER_DEVICE: Final = "per_device"
@@ -66,6 +68,9 @@ DEFAULT_ACTIVITY_PORT: Final = 8660
 # With this on, the voice instruction asks Hermes to answer exactly NOT_FOR_ME then, and that reply is never
 # spoken: Home Assistant skips text-to-speech for an empty reply and does not listen again.
 DEFAULT_IGNORE_OVERHEARD: Final = False
+# Home Assistant's weather, added to a turn whose words ask for it or depend on it ("do I need a jacket?").
+DEFAULT_SEND_WEATHER: Final = True
+DEFAULT_WEATHER_ENTITY: Final = ""  # empty: the first weather entity by entity id
 NOT_FOR_ME: Final = "[not for me]"
 OVERHEARD_INSTRUCTION: Final = (
     "The speaker sometimes wakes by mistake. If the words were clearly not meant for you (song lyrics, a TV, "
@@ -89,6 +94,8 @@ DEFAULT_OPTIONS: Final = {
     CONF_SCREEN_ACTIVITY: DEFAULT_SCREEN_ACTIVITY,
     CONF_ACTIVITY_PORT: DEFAULT_ACTIVITY_PORT,
     CONF_IGNORE_OVERHEARD: DEFAULT_IGNORE_OVERHEARD,
+    CONF_SEND_WEATHER: DEFAULT_SEND_WEATHER,
+    CONF_WEATHER_ENTITY: DEFAULT_WEATHER_ENTITY,
 }
 
 # Hermes API server headers (hermes-agent gateway/platforms/api_server_openai_routes.py).

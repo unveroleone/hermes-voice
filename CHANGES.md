@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Weather note: when the words ask about the weather or depend on it ("do I need a jacket?", "good morning";
+  English, German and Italian words), the turn gets the weather now, today and tomorrow from Home Assistant's
+  weather entity, so Hermes needs no tool steps for it. Options "Tell Hermes the weather when it is asked
+  about" (on) and "Weather entity" (empty: the first one). The forecast call waits at most 2 seconds.
 - New option "Stay quiet on overheard speech" (off by default): for a speaker that wakes by mistake on song
   lyrics, the TV or a meeting. Hermes is asked to answer exactly `[not for me]` when the words were clearly
   not meant for it; that reply is never spoken and the speaker does not listen again. The marker is honoured

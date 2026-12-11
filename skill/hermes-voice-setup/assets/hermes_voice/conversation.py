@@ -27,6 +27,7 @@ from .const import (
     CONF_IDLE_RESET_MINUTES,
     CONF_IGNORE_OVERHEARD,
     CONF_SEND_TIME,
+    CONF_SEND_WEATHER,
     CONF_SESSION_MODE,
     CONF_STREAM,
     CONF_TIMEOUT,
@@ -34,6 +35,7 @@ from .const import (
     CONF_USER_KEY,
     CONF_VOICE_CLEANUP,
     CONF_VOICE_INSTRUCTION,
+    CONF_WEATHER_ENTITY,
     CONF_WORKING_PHRASE,
     DEFAULT_DISPLAY_NAME,
     DEFAULT_OPTIONS,
@@ -45,6 +47,7 @@ from .const import (
 )
 from .screen import ScreenHub, async_get_hub
 from .session import persona_session_id
+from .weather import wants_weather, weather_context
 
 PARALLEL_UPDATES = 0
 
@@ -220,6 +223,12 @@ class HermesConversationEntity(conversation.ConversationEntity):
         notes = []
         if self._opt(CONF_SEND_TIME):
             notes.append(time_context(dt_util.now()))
+        if (
+            self._opt(CONF_SEND_WEATHER)
+            and wants_weather(user_input.text)
+            and (weather := await weather_context(self.hass, self._opt(CONF_WEATHER_ENTITY) or ""))
+        ):
+            notes.append(weather)
         if hub and (cooking := hub.cook_context(user_input.device_id)):
             notes.append(cooking)
         if hub and (watching := hub.video_context(user_input.device_id)):

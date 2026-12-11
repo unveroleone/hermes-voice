@@ -15,6 +15,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -42,6 +44,7 @@ from .const import (
     CONF_MODEL,
     CONF_SCREEN_ACTIVITY,
     CONF_SEND_TIME,
+    CONF_SEND_WEATHER,
     CONF_SESSION_MODE,
     CONF_STREAM,
     CONF_TIMEOUT,
@@ -49,6 +52,7 @@ from .const import (
     CONF_USER_KEY,
     CONF_VOICE_CLEANUP,
     CONF_VOICE_INSTRUCTION,
+    CONF_WEATHER_ENTITY,
     CONF_WORKING_PHRASE,
     DEFAULT_ACTIVITY_PORT,
     DEFAULT_DISPLAY_NAME,
@@ -180,6 +184,8 @@ class HermesVoiceOptionsFlow(OptionsFlowWithReload):
         if user_input is not None:
             return self.async_create_entry(data={**DEFAULT_OPTIONS, **user_input})
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        if not current.get(CONF_WEATHER_ENTITY):
+            current.pop(CONF_WEATHER_ENTITY, None)  # an entity picker takes no empty suggestion
         schema = vol.Schema(
             {
                 vol.Required(CONF_SESSION_MODE): SelectSelector(
@@ -199,6 +205,9 @@ class HermesVoiceOptionsFlow(OptionsFlowWithReload):
                 vol.Optional(CONF_STREAM, default=True): BooleanSelector(),
                 vol.Optional(CONF_WORKING_PHRASE, default=""): str,
                 vol.Optional(CONF_SEND_TIME, default=True): BooleanSelector(),
+                vol.Optional(CONF_SEND_WEATHER, default=True): BooleanSelector(),
+                # No default: a cleared field leaves the key out and DEFAULT_OPTIONS makes it "" (the first one).
+                vol.Optional(CONF_WEATHER_ENTITY): EntitySelector(EntitySelectorConfig(domain="weather")),
                 vol.Optional(CONF_AVOID_NAME, default=True): BooleanSelector(),
                 vol.Optional(CONF_IGNORE_OVERHEARD, default=False): BooleanSelector(),
                 vol.Optional(CONF_SCREEN_ACTIVITY, default=DEFAULT_SCREEN_ACTIVITY): SelectSelector(
