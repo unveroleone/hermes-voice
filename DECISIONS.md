@@ -74,3 +74,12 @@ Choices made while building v0.1 without asking, and why. Newest last.
     `docs/research/2026-11-06-wake-word-permissive.md`. Supersedes the data choices in 18, 22 and 23.
 26. **Tuning to your own voice is optional and stays local.** The published model never includes anyone's
     recordings. `wakeword/record.py` makes clips; `pipeline.py --my-voice DIR` trains on 80 % and tests on 20 %.
+27. **Raise Home Assistant's 15 second listening limit from the integration** (2026-12-13).
+    `assist_pipeline` ends every voice command 15 seconds after listening starts
+    (`VoiceCommandSegmenter.timeout_seconds`, and `RUN_COMMAND_TIMEOUT_MS` for a voice_support run), with no
+    setting, and cut off questions mid-sentence. `listen.py` replaces the segmenter that `default_pipeline`
+    builds with a subclass whose limit is 30 s, and raises the run limit to match, only where they are still
+    15 s. It is an unsupported change to Home Assistant internals: a release that renames or moves them
+    makes it a no-op with a warning in the log, never an error. 30 s keeps a TV from holding the microphone
+    open much longer. A cut-off transcript is recognised only by a trailing `[cut off ...]` note from the
+    speech-to-text server, since the conversation agent never sees how long the audio was.

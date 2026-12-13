@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Home Assistant listens up to 30 seconds to one question instead of 15. Its limit is fixed in
+  `assist_pipeline` with no setting, so the integration raises it when it is set up; silence still ends a
+  question as before. If a later Home Assistant moves or changes the limit, it is left alone and the log
+  says so.
+- New option "Said when a question is cut off" ("Go on."): when the speech-to-text server ends a transcript
+  with `[cut off ...]`, the speaker says it, listens again and sends both parts to Hermes as one question.
+  A second cut goes to Hermes with its note. Empty: the cut-off words go to Hermes as they are.
+
 ## 0.3.0 — 2026-12-11
 
 The first release of this standalone repository, which continues

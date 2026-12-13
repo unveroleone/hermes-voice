@@ -92,6 +92,7 @@ Settings → Devices & services → Hermes Voice → *Configure*.
 | Voice instruction | answer in short spoken sentences | A system message on every turn; the profile's SOUL.md stays in charge |
 | Stream replies | on | Speak while Hermes is still writing |
 | Working phrase | "One moment." | Said when Hermes starts a tool before saying anything |
+| Said when a question is cut off | "Go on." | When the speech-to-text server marks words that ran into the listening limit, the speaker says this, listens again and sends both parts as one question |
 | Tell Hermes the date and time | on | Hermes has no clock; each turn carries Home Assistant's |
 | Tell Hermes the weather when it is asked about | on | Adds the weather now, today and tomorrow to turns that need it |
 | Weather entity | the first one | Where that weather comes from |

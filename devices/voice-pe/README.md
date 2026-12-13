@@ -50,6 +50,10 @@ On the Voice PE's device page, set assistant 1 to Alfred with wake word 1 "Hey A
 Kanye with wake word 2 "Hey Kanye". Both wake words only show up there after step 4.
 
 Set **Finished speaking detection** to *relaxed*, so a pause in the middle of a sentence does not end it.
+Home Assistant also stops listening 15 seconds after it starts, however much you still have to say; the
+integration raises that to 30 seconds. A question that still runs into it gets "Go on." when your
+speech-to-text server ends such a transcript with `[cut off ...]` (ours does at 29.9 seconds of audio from
+Home Assistant).
 
 ## 3. Train the wake words
 
