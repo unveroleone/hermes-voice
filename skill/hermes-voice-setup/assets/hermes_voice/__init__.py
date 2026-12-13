@@ -14,6 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .client import HermesAuthError, HermesClient, HermesError
 from .const import CONF_API_KEY, CONF_BASE_URL, CONF_MODEL, DOMAIN
+from .listen import async_extend_listening
 from .screen import async_setup_screen
 from .session import SessionResolver
 
@@ -34,8 +35,9 @@ type HermesConfigEntry = ConfigEntry[HermesRuntimeData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up what all entries share: the screen feed (docs/show-screen.md)."""
+    """Set up what all entries share: the screen feed (docs/show-screen.md) and a longer listening limit."""
     await async_setup_screen(hass)
+    await async_extend_listening(hass)
     return True
 
 

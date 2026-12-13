@@ -37,6 +37,7 @@ from .const import (
     CONF_API_KEY,
     CONF_AVOID_NAME,
     CONF_BASE_URL,
+    CONF_CUT_OFF_PHRASE,
     CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
@@ -217,6 +218,7 @@ class HermesVoiceOptionsFlow(OptionsFlowWithReload):
                 vol.Required(CONF_VOICE_CLEANUP): BooleanSelector(),
                 vol.Optional(CONF_STREAM, default=True): BooleanSelector(),
                 vol.Optional(CONF_WORKING_PHRASE, default=""): str,
+                vol.Optional(CONF_CUT_OFF_PHRASE, default=""): str,
                 vol.Optional(CONF_SEND_TIME, default=True): BooleanSelector(),
                 vol.Optional(CONF_SEND_WEATHER, default=True): BooleanSelector(),
                 # No default: a cleared field leaves the key out and DEFAULT_OPTIONS makes it "" (the first one).

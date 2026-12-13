@@ -22,6 +22,7 @@ from .client import HermesError, HermesRateLimitError, HermesTimeoutError, TextD
 from .const import (
     CONF_AVOID_NAME,
     CONF_BASE_URL,
+    CONF_CUT_OFF_PHRASE,
     CONF_DISPLAY_NAME,
     CONF_FALLBACK_MESSAGE,
     CONF_IDLE_RESET_MINUTES,
@@ -46,6 +47,7 @@ from .const import (
     NOT_FOR_ME,
     OVERHEARD_INSTRUCTION,
 )
+from .listen import HeldParts, split_cut_off
 from .screen import ScreenHub, async_get_hub
 from .session import persona_session_id
 from .weather import wants_weather, weather_context
@@ -154,6 +156,7 @@ class HermesConversationEntity(conversation.ConversationEntity):
             model="Hermes Agent profile",
             entry_type=DeviceEntryType.SERVICE,
         )
+        self._held = HeldParts()  # the first part of a cut-off question, per conversation
 
     @property
     def supports_streaming(self) -> bool:
@@ -200,6 +203,21 @@ class HermesConversationEntity(conversation.ConversationEntity):
         chat_log: conversation.ChatLog,
     ) -> conversation.ConversationResult:
         """Send the new user message to Hermes and return its reply."""
+        words, cut_off = split_cut_off(user_input.text)
+        earlier = self._held.take(chat_log.conversation_id)
+        if earlier is not None:
+            words = f"{earlier} {words}".strip()
+        phrase = (self._opt(CONF_CUT_OFF_PHRASE) or "").strip()
+        if cut_off and phrase and earlier is None and words:
+            # The words ran into Home Assistant's listening limit: listen again, and send both parts as one
+            # message. Only once per question; a second cut goes to Hermes with its note.
+            self._held.hold(chat_log.conversation_id, words)
+            if self._opt(CONF_VOICE_CLEANUP):
+                phrase = self._clean(phrase) or phrase
+            result = await self._say_now(user_input, chat_log, phrase)
+            return dataclasses.replace(result, continue_conversation=True)
+        if earlier is not None:
+            user_input = dataclasses.replace(user_input, text=f"{words} {cut_off}".strip())
         hub = async_get_hub(self.hass)
         if hub and (
             said := hub.video_command(user_input.device_id, user_input.text)
