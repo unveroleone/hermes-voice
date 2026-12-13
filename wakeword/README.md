@@ -62,7 +62,9 @@ copy that knows your voice. It stays on your computer.
    formats). Or record at the computer: `record.py mic --count 60` (needs `pip install sounddevice`).
 3. Train with them: `wakeword/train.sh --my-voice wakeword/work/my_voice --run my_voice --out wakeword/work/my_model`.
    20 % of your clips are held out, and `evaluate` reports how often the model misses *your* voice.
-4. Upload `my_model/hey_hermes.tflite` and `.json` on the Echo's settings page, like the published model.
+4. Upload `my_model/hey_hermes.tflite` and `.json` on the Echo's settings page, like the published model
+   (to the microWakeWord plugin's card where the Echo uses the plugin; see the
+   [Echo guide](../devices/echo/README.md#wake-word-hey-hermes)).
 
 This is the full training run (the downloads and about 2 hours). A faster fine-tune is not built yet.
 
@@ -150,8 +152,9 @@ averages five outputs. Recompute the average from raw predictions to compare oth
 
 ## Using the model
 
-- **echo-dot-assist** accepts a microWakeWord `.tflite` with its `.json` manifest (marked experimental there):
-  https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#wake-word.
+- **echo-dot-assist** accepts a microWakeWord `.tflite` with its `.json` manifest. Its built-in
+  microWakeWord engine is deprecated there; the microWakeWord plugin replaces it:
+  https://github.com/Gamer92000/echo-dot-assist/wiki/Wake-words#microwakeword-built-in-deprecated.
   Tested on a second-generation Echo Dot and an Echo Show 5 (1st gen) running echo-dot-assist.
 - ESPHome devices such as the Home Assistant Voice PE: `micro_wake_word: models: - model: <path to the .json>`
   in your own firmware build, see [devices/voice-pe](../devices/voice-pe/README.md).

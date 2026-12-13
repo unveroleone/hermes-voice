@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Docs: the Echo guide lists echo-dot-assist's three new models in progress (Echo 4th gen, Echo Dot 4th gen,
+  Echo Dot 5th gen), and its links point at echo-dot-assist's new wiki instead of the old guide.
+- Docs: echo-dot-assist deprecated its built-in microWakeWord engine. The "Hey Hermes" steps say how to load
+  the model into its microWakeWord plugin instead (not yet tested by this project).
+
 ## 0.3.1 — 2026-12-13
 
 - Home Assistant listens up to 30 seconds to one question instead of 15. Its limit is fixed in

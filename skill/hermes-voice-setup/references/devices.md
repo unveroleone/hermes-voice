@@ -18,8 +18,13 @@ unlock work (amonet, kamakiri, kaeru). Its README warns that the install can bri
 | Echo Dot 2nd gen (RS03QR) | 2016 | biscuit |
 | Echo 2nd gen (XC56PY) | 2017 | radar |
 | Echo Show 5 1st gen (H23K37) | 2019 | checkers |
+| Echo 4th gen (L4S3RE), work in progress | 2020 | laser |
+| Echo Dot 4th gen (B7W64E), work in progress | 2020 | brownie |
+| Echo Dot 5th gen (C2N6L4), work in progress | 2022 | cannoli |
 
 Also listed: Echo Show 5 2nd gen, Echo Show 8 (1st and 2nd gen) and Echo Input.
+The three work-in-progress models need the case opened and USB soldered to test pads, and are installed by hand
+with gamer-firebreak (no guided setup); upstream has not yet tried voice on the Echo Dot 4.
 Tested by this project: the Echo Dot 2nd gen (from Windows) and the Echo Show 5 1st gen (from an Ubuntu
 live USB). Not supported: Dot 3 from 2019–2020
 (C78MP8) and the Dot with clock (36EBT3).
@@ -290,7 +295,7 @@ hassmic shows its own screen on the Show, or another app:
   remote admin password** (that page is open to your network), and leave its own voice assistant off. It is
   a third-party app with adb-level access that updates itself; echo-dot-assist's `docs/SECURITY.md` explains.
 - The settings page's **Screen** page picks which one the Show starts with. Details: echo-dot-assist's
-  [GUIDE.md](https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#the-screen-echo-show).
+  [Echo Show wiki page](https://github.com/Gamer92000/echo-dot-assist/wiki/Echo-Show#the-screen-page).
 
 ### Driving the setup from another computer
 
@@ -364,10 +369,20 @@ project ships one for "Hey Hermes" (`hey_hermes.tflite` + `hey_hermes.json`, in 
    longer offered and the wake word slot is left empty, so the Echo answers to nothing until you pick
    **Hey Hermes**.
 
+**The microWakeWord plugin.** In December 2026 echo-dot-assist deprecated its built-in microWakeWord engine: a
+later release removes it, and its official microWakeWord plugin takes its place. Where the Wake word page offers
+**Move to the microWakeWord plugin**, press **Move to the plugin** after step 3: it installs the plugin (press the
+action button again) and copies the model over with its threshold. On a release without the built-in engine,
+switch on **Plugins** on the Plugins page, install **microWakeWord** from **Browse plugins**, pick
+"Plugin: microWakeWord" as the engine on the Wake word page and add both files on the plugin's card, then do
+steps 4 and 5. Not yet tested by this project. Upstream's steps:
+[Wake words](https://github.com/Gamer92000/echo-dot-assist/wiki/Wake-words#moving-to-the-plugin) and
+[Plugins](https://github.com/Gamer92000/echo-dot-assist/wiki/Plugins#installing-a-plugin).
+
 Switching engines turns off "Alexa" on that Echo, so other Echos in the house stop competing with it. If it
 misses you or wakes on its own, adjust the threshold (higher = fewer false wakes). The training pipeline is
 in `wakeword/` in the repository. echo-dot-assist's own notes:
-https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#wake-word
+https://github.com/Gamer92000/echo-dot-assist/wiki/Wake-words
 
 ## Other Assist satellites
 

@@ -33,9 +33,16 @@ Keep a stock unit off Wi-Fi until its model guide calls for a connection.
 | Echo Show 8 1st gen (2019) | `C7H6N3` | 6.5.7.0 (`NS6570`, build `6074`) | [crown](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/crown/README.md) |
 | Echo Show 5 2nd gen (2021) | `C76N8S` | 6574.1 (`NS65741`, build `8149`) | [cronos](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/cronos/README.md) |
 | Echo Show 8 2nd gen (2021) | `A8H3N2` | 7574.1 (`PS75741.7080N`, build `7080`); the guide also covers builds `7077`, `7082` and `7806` | [athena](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/athena/README.md) |
+| Echo 4th gen (2020), work in progress | `L4S3RE` | 6.5.7.5 (`NS6575`, build `8349`) | [laser](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/laser/README.md) |
+| Echo Dot 4th gen (2020), work in progress | `B7W64E` | 6.5.7.5 (`NS6575`, build `8349`) | [brownie](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/brownie/README.md) |
+| Echo Dot 5th gen (2022), work in progress | `C2N6L4` | 6.5.7.5 (`NS6575`, build `8349`) | [cannoli](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/cannoli/README.md) |
 
 **Echo Show 5 1st gen (`H23K37`):** Fire OS **6575.1 (`NS65751`, build `8848`)** blocks the unlock in
 our guide. Our working setup used build `8149`. See the [Echo Show 5 setup notes](#echo-show-5-1st-gen-on-an-ubuntu-live-usb).
+
+**Echo 4th gen, Echo Dot 4th gen and Echo Dot 5th gen:** work in progress upstream. Each needs the case opened
+and USB wires soldered to test pads, and is installed by hand with gamer-firebreak; there is no guided setup.
+Upstream has run voice on the Echo 4 and the Dot 5, not yet on the Dot 4. Read the model guide before buying one.
 
 **Echo Dot 3rd gen:** Look for `D9N29T`. The 2019 refresh (`C78MP8`) and the version with a clock
 (`36EBT3`) are unsupported. See the [upstream Echo model list](https://github.com/Gamer92000/echo-dot-assist/blob/main/devices/MODELS.md).
@@ -309,7 +316,7 @@ hassmic shows its own screen on the Show, or another app:
   remote admin password** (that page is open to your network), and leave its own voice assistant off. It is
   a third-party app with adb-level access that updates itself; echo-dot-assist's `docs/SECURITY.md` explains.
 - The settings page's **Screen** page picks which one the Show starts with. Details: echo-dot-assist's
-  [GUIDE.md](https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#the-screen-echo-show).
+  [Echo Show wiki page](https://github.com/Gamer92000/echo-dot-assist/wiki/Echo-Show#the-screen-page).
 
 ### Driving the setup from another computer
 
@@ -384,10 +391,20 @@ project ships one for "Hey Hermes" (`hey_hermes.tflite` + `hey_hermes.json`, in 
    longer offered and the wake word slot is left empty, so the Echo answers to nothing until you pick
    **Hey Hermes**.
 
+**The microWakeWord plugin.** In December 2026 echo-dot-assist deprecated its built-in microWakeWord engine: a
+later release removes it, and its official microWakeWord plugin takes its place. Where the Wake word page offers
+**Move to the microWakeWord plugin**, press **Move to the plugin** after step 3: it installs the plugin (press the
+action button again) and copies the model over with its threshold. On a release without the built-in engine,
+switch on **Plugins** on the Plugins page, install **microWakeWord** from **Browse plugins**, pick
+"Plugin: microWakeWord" as the engine on the Wake word page and add both files on the plugin's card, then do
+steps 4 and 5. Not yet tested by this project. Upstream's steps:
+[Wake words](https://github.com/Gamer92000/echo-dot-assist/wiki/Wake-words#moving-to-the-plugin) and
+[Plugins](https://github.com/Gamer92000/echo-dot-assist/wiki/Plugins#installing-a-plugin).
+
 Switching engines turns off "Alexa" on that Echo, so other Echos in the house stop competing with it. If it
 misses you or wakes on its own, adjust the threshold (higher = fewer false wakes). The training pipeline is
 in `wakeword/` in the repository. echo-dot-assist's own notes:
-https://github.com/Gamer92000/echo-dot-assist/blob/main/docs/GUIDE.md#wake-word
+https://github.com/Gamer92000/echo-dot-assist/wiki/Wake-words
 
 ## Other Assist satellites
 
