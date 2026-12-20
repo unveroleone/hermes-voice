@@ -87,6 +87,15 @@ def asks_question(text: str) -> bool:
     return any(x.endswith(("?", "\u061f")) for x in sentences[-2:])
 
 
+def in_conversation(chat_log: conversation.ChatLog) -> bool:
+    """The speaker already said something in this conversation: an earlier answer, or the question it asked first.
+
+    Only then is a cut-off question surely meant for it. A wake word that fired on the TV runs into the
+    listening limit just as well, and the speaker should not say "Go on." to a film.
+    """
+    return any(isinstance(content, conversation.AssistantContent) for content in chat_log.content)
+
+
 def result_with_follow_up(
     user_input: conversation.ConversationInput, chat_log: conversation.ChatLog
 ) -> conversation.ConversationResult:
@@ -208,9 +217,10 @@ class HermesConversationEntity(conversation.ConversationEntity):
         if earlier is not None:
             words = f"{earlier} {words}".strip()
         phrase = (self._opt(CONF_CUT_OFF_PHRASE) or "").strip()
-        if cut_off and phrase and earlier is None and words:
+        if cut_off and phrase and earlier is None and words and in_conversation(chat_log):
             # The words ran into Home Assistant's listening limit: listen again, and send both parts as one
-            # message. Only once per question; a second cut goes to Hermes with its note.
+            # message. Only once per question; a second cut goes to Hermes with its note, and so do the first
+            # words after a wake word, which may be the TV (Hermes stays quiet on those or asks to go on).
             self._held.hold(chat_log.conversation_id, words)
             if self._opt(CONF_VOICE_CLEANUP):
                 phrase = self._clean(phrase) or phrase

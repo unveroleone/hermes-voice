@@ -83,3 +83,9 @@ Choices made while building v0.1 without asking, and why. Newest last.
     makes it a no-op with a warning in the log, never an error. 30 s keeps a TV from holding the microphone
     open much longer. A cut-off transcript is recognised only by a trailing `[cut off ...]` note from the
     speech-to-text server, since the conversation agent never sees how long the audio was.
+28. **"Go on." only in a conversation that is already going** (2026-12-20). On 2026-12-17 a wake word fired
+    during a film, the 30 s ran out on its dialogue, and the speaker said "Go on." and listened again
+    without Hermes seeing a word. Right after a wake word nothing proves the words are meant for the
+    speaker, so they go to Hermes with the `[cut off ...]` note, and Hermes either stays quiet or asks to go
+    on. An earlier answer or question from the speaker in the chat log is the proof; a media player check
+    would miss phone calls and block a real question while music plays.

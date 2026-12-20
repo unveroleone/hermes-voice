@@ -75,14 +75,16 @@ DEFAULT_SEND_WEATHER: Final = True
 DEFAULT_WEATHER_ENTITY: Final = ""  # empty: the first weather entity by entity id
 # More names the speaker must not say aloud (its other wake words), one per line: "Alfred" or "Kanye = Ye".
 DEFAULT_WAKE_NAMES: Final = ""
-# Said when the words ran into Home Assistant's listening limit (listen.py): the speaker listens again and the
-# two parts go to Hermes as one message. Empty: the cut-off words go to Hermes as they are.
+# Said when the words ran into Home Assistant's listening limit (listen.py) in a conversation that is already
+# going: the speaker listens again and the two parts go to Hermes as one message. Right after a wake word, and
+# when this is empty, the cut-off words go to Hermes as they are, with the note.
 DEFAULT_CUT_OFF_PHRASE: Final = "Go on."
 NOT_FOR_ME: Final = "[not for me]"
 OVERHEARD_INSTRUCTION: Final = (
-    "The speaker sometimes wakes by mistake. If the words were clearly not meant for you (song lyrics, a TV, "
-    f"people talking to each other, a meeting, a fragment), reply with exactly {NOT_FOR_ME} and nothing else, "
-    "and use no tools."
+    "The speaker sometimes wakes by mistake. If the words were not meant for you (song lyrics, a TV, "
+    f"people talking to each other in any language, a meeting, a fragment), reply with exactly {NOT_FOR_ME} and "
+    "nothing else, and use no tools. If you cannot tell what was asked, that is also "
+    f"{NOT_FOR_ME}, unless the user is answering a question you just asked."
 )
 
 DEFAULT_OPTIONS: Final = {
