@@ -5,6 +5,9 @@
 - "Go on." is said only in a conversation that is already going (an answer, or a question the speaker asked
   first). Right after a wake word, cut-off words go to Hermes with their note instead: a wake word that fired
   on the TV ran into the 30 second limit and made the speaker say "Go on." to the film and listen again.
+- Voice PE firmware on package 26.12.0, which sends Home Assistant the audio before each wake word for
+  `voice_support` verification. The wake words start again right after a refused wake word, and a new
+  `set_wake_word_cutoff` action changes a wake word's cutoff without flashing.
 - The "Stay quiet on overheard speech" instruction also covers people talking in any language, and words
   where it cannot tell what was asked, unless the user is answering the speaker's own question.
 - Docs: the Echo guide lists echo-dot-assist's three new models in progress (Echo 4th gen, Echo Dot 4th gen,

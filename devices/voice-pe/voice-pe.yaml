@@ -1,6 +1,8 @@
 # Home Assistant Voice PE firmware with two own wake words, "Hey Alfred" and "Hey Kanye".
 # The official firmware as a package, plus the two models, no speech detector in front of them, a pause of
-# the wake words while the speaker listens, and an action that picks the wake word a follow-up answers to.
+# the wake words while the speaker listens, and actions that pick the wake word a follow-up answers to and change
+# a wake word's cutoff. Since 26.12.0 the package sends Home Assistant the 1.5 s of audio before each wake word, so
+# a verifier (Home Assistant's voice_support) can refuse a false wake before anything is said.
 # Wi-Fi and the API key Home Assistant set stay in the device's flash, so the device keeps both.
 # Build: esphome compile voice-pe.yaml, then esphome upload voice-pe.yaml --device <the speaker's IP>.
 # Rollback: flash the official firmware from https://esphome.github.io/home-assistant-voice-pe/ over USB.
@@ -10,7 +12,7 @@ substitutions:
   friendly_name: Home Assistant Voice xxxxxx
 
 packages:
-  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.11.0
+  voice_pe: github://esphome/home-assistant-voice-pe/home-assistant-voice.yaml@26.12.0
 
 esphome:
   name: ${name}
@@ -47,6 +49,9 @@ voice_assistant:
   on_end:
     - script.execute: resume_wake_words
   on_client_disconnected:
+    - script.execute: resume_wake_words
+  # A wake word the verifier refused ends the run before anything else happens.
+  on_wake_word_rejected:
     - script.execute: resume_wake_words
 
 script:
@@ -94,3 +99,20 @@ api:
         phrase: string
       then:
         - lambda: id(va).set_wake_word(phrase);
+    # A wake word's cutoff until the next restart, as ESPHome stores it: the manifest's probability_cutoff times
+    # 255, rounded down (0.93 is 237). For a stricter cutoff while the TV plays, or a lower one once a verifier
+    # checks every wake word (esphome.<device>_set_wake_word_cutoff, wake_word "Hey Alfred" or "Hey Kanye").
+    - action: set_wake_word_cutoff
+      variables:
+        wake_word: string
+        cutoff: int
+      then:
+        - lambda: |-
+            const uint8_t value = cutoff < 0 ? 0 : (cutoff > 255 ? 255 : cutoff);
+            if (wake_word == "Hey Alfred") {
+              id(hey_alfred).set_probability_cutoff(value);
+            } else if (wake_word == "Hey Kanye") {
+              id(hey_kanye).set_probability_cutoff(value);
+            } else {
+              ESP_LOGW("wake_word", "No wake word called %s", wake_word.c_str());
+            }

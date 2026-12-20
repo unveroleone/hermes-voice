@@ -105,7 +105,7 @@ wakeword/train.sh --work wakeword/work/kanye --run hey_kanye_v3 --wake-word "Hey
 3. `esphome compile voice-pe.yaml`, then `esphome upload voice-pe.yaml --device <the speaker's IP>`. Over
    Wi-Fi this takes about a minute; Home Assistant keeps the device and its API key.
 
-Besides the models, the file changes three things in the official firmware:
+Besides the models, the file changes four things in the official firmware:
 
 - **No speech detector in front of the wake words** (`vad: !remove`). The firmware only lets a wake word
   through while a separate speech model also fires. Simulated on our recordings, that blocked about one call
@@ -115,6 +115,15 @@ Besides the models, the file changes three things in the official firmware:
 - **`set_follow_up_wake_word`**: when Alfred speaks first (a morning briefing through
   `assist_satellite.start_conversation`), call it with "Hey Alfred" first. Otherwise the answer goes to the
   assistant of the last wake word the speaker heard.
+- **`set_wake_word_cutoff`** changes a wake word's cutoff until the next restart, as ESPHome stores it
+  (`probability_cutoff` times 255, rounded down): stricter while the TV plays, or lower once a verifier
+  checks every wake word.
+
+Since package 26.12.0 the firmware also sends Home Assistant the 1.5 s of audio before each wake word, so
+Home Assistant's `voice_support` app (a Labs preview) can refuse a false wake before anything is said. OHF's
+app verifies only Okay Nabu, Hey Jarvis and Hey Mycroft; with your own wake words it is not asked and nothing
+changes. A wake word it refuses ends the run, and the file starts the wake words again at once. Turn off
+the **Wake sound** switch so a refused wake word stays silent: the light ring still shows that it listens.
 
 The firmware is no longer the official one, so Home Assistant offers no updates from Nabu Casa. To update,
 change the package tag and flash again. To go back, flash the official firmware over USB from
