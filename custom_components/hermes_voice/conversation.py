@@ -91,9 +91,14 @@ def in_conversation(chat_log: conversation.ChatLog) -> bool:
     """The speaker already said something in this conversation: an earlier answer, or the question it asked first.
 
     Only then is a cut-off question surely meant for it. A wake word that fired on the TV runs into the
-    listening limit just as well, and the speaker should not say "Go on." to a film.
+    listening limit just as well, and the speaker should not say "Go on." to a film. A not-for-me reply leaves an
+    empty assistant message and does not count: Home Assistant keeps a satellite's conversation for a few minutes,
+    so the next false wake would find it.
     """
-    return any(isinstance(content, conversation.AssistantContent) for content in chat_log.content)
+    return any(
+        isinstance(content, conversation.AssistantContent) and bool(content.content)
+        for content in chat_log.content
+    )
 
 
 def result_with_follow_up(
