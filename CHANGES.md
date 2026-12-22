@@ -5,6 +5,13 @@
 - "Go on." is said only in a conversation that is already going (an answer, or a question the speaker asked
   first). Right after a wake word, cut-off words go to Hermes with their note instead: a wake word that fired
   on the TV ran into the 30 second limit and made the speaker say "Go on." to the film and listen again.
+- "No video" turns the camera off; it used to turn video mode on. "No camera" and "no more video chat" work too
+  (from upstream [0.3.0](https://github.com/majorminorlabs/hermes-voice/releases/tag/v0.3.0)). "No, keep the
+  camera on" still keeps it on.
+- A gateway error whose message is not text speaks the fallback instead of breaking the turn (from upstream
+  0.3.0).
+- The setup script stops before it copies anything when it cannot read Home Assistant's version, instead of
+  warning and going on (from upstream 0.3.0).
 - Voice PE firmware on package 26.12.0, which sends Home Assistant the audio before each wake word for
   `voice_support` verification. The wake words start again right after a refused wake word, and a new
   `set_wake_word_cutoff` action changes a wake word's cutoff without flashing.
