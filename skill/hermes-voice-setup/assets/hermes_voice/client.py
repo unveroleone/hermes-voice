@@ -65,8 +65,8 @@ def _raise_if_provider_failure(text: str) -> None:
         raise HermesAgentError("provider authentication failed (check the profile's model login)")
 
 
-def _looks_rate_limited(text: str | None) -> bool:
-    low = (text or "").lower()
+def _looks_rate_limited(text: object) -> bool:
+    low = text.lower() if isinstance(text, str) else ""
     return any(marker in low for marker in _RATE_LIMIT_MARKERS)
 
 

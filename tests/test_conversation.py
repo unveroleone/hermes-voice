@@ -369,6 +369,7 @@ ERROR_CASES = {
         "status": 502,
         "json": {"error": {"message": "HTTP 429 usage limit"}},
     },
+    "error_message_not_text": {"status": 502, "json": {"error": {"message": {"detail": "boom"}}}},
     "http_500": {"status": 500, "text": "Internal Server Error"},
     "http_401": {"status": 401, "json": {"error": {"message": "bad key"}}},
     "http_404": {"status": 404, "text": "nope"},

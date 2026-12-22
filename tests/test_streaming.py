@@ -179,6 +179,7 @@ async def test_working_phrase_off(hass: HomeAssistant, aioclient_mock: AiohttpCl
 STREAM_ERRORS = {
     "failed_run": stream(chunk(finish="error", hermes={"failed": True, "error": "boom"})),
     "rate_limited": stream(chunk(finish="error", error={"message": "HTTP 429 usage limit"})),
+    "error_message_not_text": stream(chunk(finish="error", error={"message": {"detail": "boom"}})),
     "length_without_text": stream(chunk(finish="length")),
     "no_text": stream(chunk(finish="stop")),
     "tool_then_nothing": stream(tool("c1", "running"), tool("c1", "completed"), chunk(finish="stop")),
