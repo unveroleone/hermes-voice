@@ -32,7 +32,8 @@ COMMANDS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "off",
         re.compile(
             rf"^(?:stop|end|close|exit|quit|turn off|switch off|hang up)(?: the)? (?:video(?: mode| chat| call)?|camera)|"
-            rf"{_CAMERA} off|(?:were |i am |im )?done with {_CAMERA}|no more video|hang up$"
+            rf"{_CAMERA} off|(?:were |i am |im )?done with {_CAMERA}|"
+            r"no (?:more )?(?:video(?: mode| chat| call)?|camera)|hang up$"
         ),
     ),
     (

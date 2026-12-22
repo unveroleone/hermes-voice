@@ -36,6 +36,12 @@ from .test_streaming import SSE, chunk, stream, tool
         ("No more video", "off"),
         ("Hey Hermes, no more video", "off"),
         ("No, stop video", "off"),
+        ("No video please", "off"),
+        ("Hey Hermes, no camera", "off"),
+        ("No more video chat", "off"),
+        ("No more video calls today", None),
+        ("No, keep the camera on", "keep"),  # the answer to "Done with the camera?"
+        ("No, turn on the camera", "on"),
         ("Keep the camera on", "keep"),
         ("Not done yet", "keep"),
         ("What am I holding?", None),

@@ -109,7 +109,7 @@ bottom-right corner (mirrored), the REC badge is on, and the Hermes screen carri
   ("look at this", "what am I holding?").
 - **While on:** Hermes is told that video mode is on, and looks whenever a question might involve what it
   sees.
-- **Off:** say "stop video", "turn off the camera" or "we're done with the camera". It also ends by itself
+- **Off:** say "stop video", "no video", "turn off the camera" or "we're done with the camera". It also ends by itself
   after 5 minutes without talking, when the shutter is closed for 3 seconds, when the mute button cuts the
   camera, or if the screen stops checking in (60 s).
 - **The nudge:** after three replies in a row that didn't use the camera, the screen asks "Done with the
