@@ -280,7 +280,8 @@ def main() -> None:
         status, cfg = http("GET", ha + "/api/config", token=token)
         ha_version = (cfg or {}).get("version") if status == 200 and isinstance(cfg, dict) else None
         if not ha_version:
-            say("[warn] could not read the HA version (GET /api/config); continuing")
+            die("could not read the Home Assistant version (GET /api/config), so the integration was not installed. "
+                "Check that Home Assistant is running and the token works, then re-run.")
         elif not ha_version_at_least(str(ha_version), MIN_HA_VERSION):
             die(f"Home Assistant {ha_version} is too old: hermes_voice requires {MIN_HA_VERSION} "
                 "or newer (llm.ToolResult was added in 2026.10). Upgrade HA and re-run.")

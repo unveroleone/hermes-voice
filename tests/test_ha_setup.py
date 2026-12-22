@@ -87,6 +87,41 @@ def test_restart_targets_configured_home_assistant(
     docker.assert_not_called()
 
 
+@pytest.mark.parametrize("config_reply", [(0, None), (500, {}), (200, {}), (200, {"version": "2026.9.9"})])
+def test_unverified_or_old_home_assistant_stops_before_changes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, config_reply: tuple[int, object]
+) -> None:
+    script = Path(__file__).resolve().parents[1] / "skill/hermes-voice-setup/scripts/ha_setup.py"
+    spec = importlib.util.spec_from_file_location("ha_setup_unverified", script)
+    assert spec and spec.loader
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+
+    env = tmp_path / ".env"
+    env.write_text("API_SERVER_KEY=setup-test-placeholder\n")
+    token = tmp_path / "ha_token"
+    token.write_text("dummy-token")
+    source = tmp_path / "component"
+    source.mkdir()
+    config = tmp_path / "config"
+    args = [str(script), "--hermes-env", str(env), "--hermes-url", "http://hermes.test/v1"]
+    args += ["--ha-url", "https://ha.test", "--token-file", str(token)]
+    args += ["--config-dir", str(config), "--component-src", str(source)]
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(setup, "wait_ha", Mock(return_value=True))
+    seen = []
+
+    def http(method: str, url: str, **kwargs: object) -> tuple[int, object]:
+        seen.append((method, url.removeprefix("https://ha.test")))
+        return config_reply if url.endswith("/api/config") else (200, [])
+
+    monkeypatch.setattr(setup, "http", http)
+    with pytest.raises(SystemExit):
+        setup.main()
+    assert seen[-1] == ("GET", "/api/config")  # stopped at the version check
+    assert not (config / "custom_components").exists()
+
+
 def test_ha_version_at_least() -> None:
     script = Path(__file__).resolve().parents[1] / "skill/hermes-voice-setup/scripts/ha_setup.py"
     spec = importlib.util.spec_from_file_location("ha_setup_version", script)
