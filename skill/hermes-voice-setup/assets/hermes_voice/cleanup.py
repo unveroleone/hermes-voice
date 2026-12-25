@@ -181,14 +181,25 @@ def unsay_wake_word(text: str, wake_names: str = "") -> str:
 # joins list items and table rows into sentences.
 _BOUNDARY = re.compile(r"[.!?؟](?=\s)|\n\s*\n")
 
+# A link whose end has not arrived yet: "[label", "[label]" or "[label](destination". Most "[" never become a
+# link, so one holds text back only until a blank line, or for 500 characters.
+_OPEN_LINK = re.compile(
+    r"\[(?=.{0,500}\Z)(?!.*\n\s*\n)[^\]]*(?:\](?:\((?:[^()]|\([^)]*\))*(?:\([^)]*)?)?)?\Z", re.DOTALL
+)
+
+
+def _mask(match: re.Match[str]) -> str:
+    """Same length, no sentence ends: positions in the masked text still fit the original."""
+    return "x" * len(match.group())
+
 
 class VoiceChunker:
     """Collect streamed text and hand it on in whole sentences.
 
     TTS gets complete sentences, and markdown is cleaned per sentence. Pieces carry no
-    surrounding spaces; the caller joins them. Text inside an open code
-    fence is held back until the fence closes (it is then dropped by the cleanup). With cleanup off,
-    text is passed on unchanged as it arrives.
+    surrounding spaces; the caller joins them. A code fence or a link is never cut in two, since
+    the cleanup only knows whole ones: text inside an open one is held back until it closes. With
+    cleanup off, text is passed on unchanged as it arrives.
     """
 
     def __init__(self, cleanup: bool, unsay_name: bool = True, wake_names: str = "") -> None:
@@ -210,8 +221,8 @@ class VoiceChunker:
             return text
         self._buf += text
         searchable = self._buf
-        if self._buf.count("```") % 2:
-            searchable = self._buf[: self._buf.rindex("```")]
+        for pattern in (_CODE_FENCE, _MD_LINK, _OPEN_LINK):
+            searchable = pattern.sub(_mask, searchable)
         cut = 0
         for match in _BOUNDARY.finditer(searchable):
             cut = match.end()

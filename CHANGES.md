@@ -12,6 +12,10 @@
   0.3.0).
 - The setup script stops before it copies anything when it cannot read Home Assistant's version, instead of
   warning and going on (from upstream 0.3.0).
+- A sentence end inside a code block or a link no longer cuts it in two while a reply streams. The speaker read
+  the code aloud and dropped the answer after it, or said a link's brackets.
+- The Arabic name is replaced when it is written with vowel marks too, and a longer word that starts with it and
+  has them stays whole (from upstream [PR 18](https://github.com/majorminorlabs/hermes-voice/pull/18)).
 - Voice PE firmware on package 26.12.0, which sends Home Assistant the audio before each wake word for
   `voice_support` verification. The wake words start again right after a refused wake word, and a new
   `set_wake_word_cutoff` action changes a wake word's cutoff without flashing.
