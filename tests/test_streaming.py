@@ -12,7 +12,7 @@ from homeassistant.helpers import llm
 import pytest
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.hermes_voice.cleanup import VoiceChunker
+from custom_components.hermes_voice.cleanup import VoiceChunker, clean_for_voice
 from custom_components.hermes_voice.const import (
     CONF_STREAM,
     CONF_VOICE_CLEANUP,
@@ -321,6 +321,48 @@ def test_chunker_sentences_and_code() -> None:
     assert c.flush() == ""
     assert c.feed("## Steps\n\n- one\n- two") == "Steps."
     assert c.flush() == "one. two"
+
+
+@pytest.mark.parametrize(
+    ("chunks", "expected"),
+    [
+        (["```python\n# why? ", "this is code\n```\n", "The answer is here."], "The answer is here."),
+        (["```python\n# لماذا؟ ", "هذا كود\n```\n", "الجواب هنا."], "الجواب هنا."),
+        (
+            ["[Did you know? ", "Read more](https://example.org/a) ", "The answer is here."],
+            "Did you know? Read more The answer is here.",
+        ),
+        (
+            ["[هل تعلم؟ ", "اقرأ المزيد](https://example.org/a) ", "الجواب هنا."],
+            "هل تعلم؟ اقرأ المزيد الجواب هنا.",
+        ),
+        (["[Why? Read on]", "(https://example.org/a_(b)", "c) now."], "Why? Read on now."),
+        (["![A cat? ", "Yes](https://example.org/cat.png) ", "Cute."], "A cat? Yes Cute."),
+    ],
+)
+def test_chunker_keeps_markdown_whole(chunks: list[str], expected: str) -> None:
+    """A sentence end inside a code fence or a link does not cut it in two."""
+    c = VoiceChunker(cleanup=True)
+    assert c.feed("Before. " + chunks[0]) == "Before."
+    pieces = [c.feed(chunk) for chunk in chunks[1:]] + [c.flush()]
+    assert " ".join(filter(None, pieces)) == expected
+    assert clean_for_voice("".join(chunks)) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [
+        ("[Really? Yes] it is. ", "[Really? Yes] it is."),
+        ("The range is [0, 1).\n\nThat is all. ", "The range is [0, 1). That is all."),
+        (
+            "The range is [0, 1). " + "It goes on. " * 50,
+            "The range is [0, 1). " + "It goes on. " * 49 + "It goes on.",
+        ),
+    ],
+)
+def test_chunker_bracket_that_is_no_link(text: str, spoken: str) -> None:
+    """A "[" that never becomes a link does not hold back the rest of the reply."""
+    assert VoiceChunker(cleanup=True).feed(text) == spoken
 
 
 async def test_sentences_end_with_blank_line(

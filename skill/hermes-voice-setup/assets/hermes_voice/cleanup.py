@@ -101,6 +101,22 @@ def clean_for_voice(text: str, unsay_name: bool = True, wake_names: str = "") ->
     return unsay_wake_word(text.strip(), wake_names) if unsay_name else text.strip()
 
 
+# Python's \w excludes Arabic vowel marks. Allow them after letters in a name,
+# but never treat them as a word boundary or strip them from unrelated words.
+_ARABIC_MARKS = r"\u0610-\u061a\u064b-\u065f\u0670"
+
+
+def _vocalized(word: str) -> str:
+    return "".join(f"{letter}[{_ARABIC_MARKS}]*" for letter in word)
+
+
+_ARABIC_NAMES = "|".join(map(_vocalized, ("هيرميس", "هيرمس", "هرمس")))
+_ARABIC_WAKE_WORD = re.compile(
+    rf"(?<![\w{_ARABIC_MARKS}])(?:{_vocalized('ال')})?(?:{_vocalized('وكيل')}\s+)?"
+    rf"(?:{_ARABIC_NAMES})(?![\w{_ARABIC_MARKS}])"
+)
+
+
 # The wake word's name, said aloud by the speaker itself, wakes it: microWakeWord on an Echo (echo-dot-assist)
 # keeps listening while the Echo speaks and has no echo suppression for its own voice. Seen on an Echo Show 5:
 # "...the latest Hermes Agent release..." started a new turn in the middle of the reply. The spoken text says
@@ -120,7 +136,7 @@ _NAME_SWAPS = (
     (re.compile(r"\bhermes\b", re.IGNORECASE), "the agent"),
     # Arabic: "Hermes", "agent Hermes" and "the agent Hermes" become "the agent". Whole words only, so a
     # longer word that contains the name is left alone.
-    (re.compile(r"(?<!\w)(?:ال)?(?:وكيل\s+)?(?:هيرميس|هيرمس|هرمس)(?!\w)"), "الوكيل"),
+    (_ARABIC_WAKE_WORD, "الوكيل"),
 )
 
 
@@ -165,14 +181,25 @@ def unsay_wake_word(text: str, wake_names: str = "") -> str:
 # joins list items and table rows into sentences.
 _BOUNDARY = re.compile(r"[.!?؟](?=\s)|\n\s*\n")
 
+# A link whose end has not arrived yet: "[label", "[label]" or "[label](destination". Most "[" never become a
+# link, so one holds text back only until a blank line, or for 500 characters.
+_OPEN_LINK = re.compile(
+    r"\[(?=.{0,500}\Z)(?!.*\n\s*\n)[^\]]*(?:\](?:\((?:[^()]|\([^)]*\))*(?:\([^)]*)?)?)?\Z", re.DOTALL
+)
+
+
+def _mask(match: re.Match[str]) -> str:
+    """Same length, no sentence ends: positions in the masked text still fit the original."""
+    return "x" * len(match.group())
+
 
 class VoiceChunker:
     """Collect streamed text and hand it on in whole sentences.
 
     TTS gets complete sentences, and markdown is cleaned per sentence. Pieces carry no
-    surrounding spaces; the caller joins them. Text inside an open code
-    fence is held back until the fence closes (it is then dropped by the cleanup). With cleanup off,
-    text is passed on unchanged as it arrives.
+    surrounding spaces; the caller joins them. A code fence or a link is never cut in two, since
+    the cleanup only knows whole ones: text inside an open one is held back until it closes. With
+    cleanup off, text is passed on unchanged as it arrives.
     """
 
     def __init__(self, cleanup: bool, unsay_name: bool = True, wake_names: str = "") -> None:
@@ -194,8 +221,8 @@ class VoiceChunker:
             return text
         self._buf += text
         searchable = self._buf
-        if self._buf.count("```") % 2:
-            searchable = self._buf[: self._buf.rindex("```")]
+        for pattern in (_CODE_FENCE, _MD_LINK, _OPEN_LINK):
+            searchable = pattern.sub(_mask, searchable)
         cut = 0
         for match in _BOUNDARY.finditer(searchable):
             cut = match.end()
