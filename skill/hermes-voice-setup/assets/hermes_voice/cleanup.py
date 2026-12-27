@@ -86,8 +86,11 @@ def clean_for_voice(text: str, unsay_name: bool = True, wake_names: str = "") ->
         return ""
     text = text.replace("\r\n", "\n")
     text = _CODE_FENCE.sub(" ", text)
-    text = _MD_IMAGE.sub(lambda m: m.group(1), text)
-    text = "".join(_replace_links(part, lambda m: m.group(1)) for part in _BLANK_LINE.split(text))
+    # Paragraph by paragraph, as VoiceChunker cuts: no image or link goes across a blank line.
+    text = "".join(
+        _replace_links(_MD_IMAGE.sub(lambda m: m.group(1), part), lambda m: m.group(1))
+        for part in _BLANK_LINE.split(text)
+    )
     text = _URL.sub("link", text)
     text = _INLINE_CODE.sub(lambda m: m.group(1), text)
     text = _HTML_TAG.sub("", text)

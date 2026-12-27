@@ -386,6 +386,20 @@ def test_chunker_many_brackets_stay_fast(text: str) -> None:
     assert time.perf_counter() - start < 1
 
 
+def test_chunker_image_across_blank_line() -> None:
+    """The stream and the cleanup agree that an image ends at a blank line."""
+    text = "![alt](foo\n\nbar) done."
+    c = VoiceChunker(cleanup=True)
+    assert f"{c.feed(text)} {c.flush()}" == clean_for_voice(text) == "![alt](foo. bar) done."
+
+
+def test_chunker_open_bracket_limit() -> None:
+    """An open "[" holds text back while up to 500 characters follow it, not longer."""
+    c = VoiceChunker(cleanup=True)
+    assert c.feed("[Why? " + "x" * 495) == ""
+    assert c.feed("x") == "[Why?"
+
+
 async def test_sentences_end_with_blank_line(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
