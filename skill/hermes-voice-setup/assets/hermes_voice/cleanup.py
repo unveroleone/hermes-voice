@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import lru_cache
 import re
 
@@ -9,6 +10,7 @@ _CODE_FENCE = re.compile(r"```.*?(```|$)", re.DOTALL)
 _INLINE_CODE = re.compile(r"`([^`]*)`")
 _MD_IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _MD_LINK = re.compile(r"\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)")
+_MD_LINK_FLAT = re.compile(r"\[([^\]]+)\]\([^()]*\)")  # no parentheses in the destination
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'\"]", re.IGNORECASE)
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s*")
@@ -35,11 +37,34 @@ _EMOJI = re.compile(
     "]+"
 )
 _SPACES = re.compile("[ \t\u00a0]+")
+_BLANK_LINE = re.compile(r"(\n\s*\n)")  # a group, so that split() keeps it
 
 
 def _strip_emphasis(match: re.Match[str]) -> str:
     """Inner text of one emphasis match. The alternatives capture it in different groups."""
     return next(g for g in (match.group(2), match.group(4), match.group(5), match.group(6)) if g is not None)
+
+
+def _replace_links(paragraph: str, replace: Callable[[re.Match[str]], str]) -> str:
+    """_MD_LINK.sub() for one paragraph (no link goes across a blank line), in time that grows with its length.
+
+    The pattern alone tries every "[" up to the end of the text. Two things save that:
+    - When the first "[" before a "]" starts no link, the others before it do not either: they end at the
+      same "]".
+    - When a destination never closes, a later one with a "(" in it does not either: from the ")" after that
+      "(" on, both read the same text.
+    """
+    out: list[str] = []
+    done = pos = 0
+    link = _MD_LINK
+    while (start := paragraph.find("[", pos)) >= 0 and (end := paragraph.find("]", start)) >= 0:
+        pos = end + 1
+        if match := link.match(paragraph, start):
+            out += paragraph[done:start], replace(match)
+            done = pos = match.end()
+        elif end > start + 1 and paragraph.startswith("(", pos):
+            link = _MD_LINK_FLAT
+    return "".join(out) + paragraph[done:]
 
 
 def _table_row(line: str) -> str | None:
@@ -62,7 +87,7 @@ def clean_for_voice(text: str, unsay_name: bool = True, wake_names: str = "") ->
     text = text.replace("\r\n", "\n")
     text = _CODE_FENCE.sub(" ", text)
     text = _MD_IMAGE.sub(lambda m: m.group(1), text)
-    text = _MD_LINK.sub(lambda m: m.group(1), text)
+    text = "".join(_replace_links(part, lambda m: m.group(1)) for part in _BLANK_LINE.split(text))
     text = _URL.sub("link", text)
     text = _INLINE_CODE.sub(lambda m: m.group(1), text)
     text = _HTML_TAG.sub("", text)
@@ -177,15 +202,14 @@ def unsay_wake_word(text: str, wake_names: str = "") -> str:
     )
 
 
-# Sentence ends and paragraph breaks. Single line breaks are left to clean_for_voice, which
-# joins list items and table rows into sentences.
-_BOUNDARY = re.compile(r"[.!?؟](?=\s)|\n\s*\n")
+# Sentence ends. Single line breaks are left to clean_for_voice, which joins list items and
+# table rows into sentences.
+_SENTENCE_END = re.compile(r"[.!?؟](?=\s)")
 
 # A link whose end has not arrived yet: "[label", "[label]" or "[label](destination". Most "[" never become a
-# link, so one holds text back only until a blank line, or for 500 characters.
-_OPEN_LINK = re.compile(
-    r"\[(?=.{0,500}\Z)(?!.*\n\s*\n)[^\]]*(?:\](?:\((?:[^()]|\([^)]*\))*(?:\([^)]*)?)?)?\Z", re.DOTALL
-)
+# link, so one holds text back only until a blank line, or for _OPEN_LINK_MAX characters after it.
+_OPEN_LINK = re.compile(r"\[[^\]]*(?:\](?:\((?:[^()]|\([^)]*\))*(?:\([^)]*)?)?)?\Z")
+_OPEN_LINK_MAX = 500
 
 
 def _mask(match: re.Match[str]) -> str:
@@ -220,12 +244,17 @@ class VoiceChunker:
         if not self._cleanup:
             return text
         self._buf += text
-        searchable = self._buf
-        for pattern in (_CODE_FENCE, _MD_LINK, _OPEN_LINK):
-            searchable = pattern.sub(_mask, searchable)
+        searchable = _CODE_FENCE.sub(_mask, self._buf)
+        # A blank line ends every link: all before the last one is ready, and only the rest can hold a link.
         cut = 0
-        for match in _BOUNDARY.finditer(searchable):
+        for match in _BLANK_LINE.finditer(searchable):
             cut = match.end()
+        last = _replace_links(searchable[cut:], _mask)
+        tail = max(0, len(last) - _OPEN_LINK_MAX - 1)
+        last = last[:tail] + _OPEN_LINK.sub(_mask, last[tail:])
+        paragraph = cut
+        for match in _SENTENCE_END.finditer(last):
+            cut = paragraph + match.end()
         if not cut:
             return ""
         ready, self._buf = self._buf[:cut], self._buf[cut:].lstrip(" ")

@@ -14,6 +14,8 @@
   warning and going on (from upstream 0.3.0).
 - A sentence end inside a code block or a link no longer cuts it in two while a reply streams. The speaker read
   the code aloud and dropped the answer after it, or said a link's brackets.
+- A lone "[" (as in "[0, 1)") no longer swallows a link in a later paragraph, and a reply with many brackets
+  that never close no longer slows the cleanup down.
 - The Arabic name is replaced when it is written with vowel marks too, and a longer word that starts with it and
   has them stays whole (from upstream [PR 18](https://github.com/majorminorlabs/hermes-voice/pull/18)).
 - Voice PE firmware on package 26.12.0, which sends Home Assistant the audio before each wake word for

@@ -20,6 +20,8 @@ from custom_components.hermes_voice.cleanup import clean_for_voice
         ("See https://example.com/a?b=c.", "See link."),
         ("Visit www.example.org today", "Visit link today"),
         ("Read [the docs](https://x.y/z) first", "Read the docs first"),
+        ("The range is [0, 1).\n\n[Read more](https://x.y/z) now.", "The range is [0, 1). Read more now."),
+        ("[one [two](https://x.y/(z)) and [] [three](https://x.y)", "one [two and [] three"),
         ("![a cat](http://img/cat.png)", "a cat"),
         ("Great job 🎉🚀 captain 👍🏽!", "Great job captain!"),
         ("Flag 🇺🇸 here", "Flag here"),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from homeassistant.components import conversation
@@ -363,6 +364,26 @@ def test_chunker_keeps_markdown_whole(chunks: list[str], expected: str) -> None:
 def test_chunker_bracket_that_is_no_link(text: str, spoken: str) -> None:
     """A "[" that never becomes a link does not hold back the rest of the reply."""
     assert VoiceChunker(cleanup=True).feed(text) == spoken
+
+
+@pytest.mark.parametrize("size", [1, 1000])
+def test_chunker_link_after_bracket_and_blank_line(size: int) -> None:
+    """A "[" that is no link does not swallow a link in the next paragraph, however the text arrives."""
+    text = "The range is [0, 1).\n\n[Read more](https://example.org) now. "
+    c = VoiceChunker(cleanup=True)
+    pieces = [c.feed(text[i : i + size]) for i in range(0, len(text), size)]
+    assert " ".join(filter(None, pieces)) == "The range is [0, 1). Read more now."
+    assert c.flush() == ""
+
+
+@pytest.mark.parametrize("text", ["[" * 50_000, ")" + "[a](b(c)" * 6_000], ids=["labels", "destinations"])
+def test_chunker_many_brackets_stay_fast(text: str) -> None:
+    """Brackets that never become a link do not make each one read the rest again (that took seconds)."""
+    c = VoiceChunker(cleanup=True)
+    start = time.perf_counter()
+    assert c.feed(text) == ""
+    assert c.flush() == text
+    assert time.perf_counter() - start < 1
 
 
 async def test_sentences_end_with_blank_line(
